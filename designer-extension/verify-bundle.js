@@ -53,6 +53,17 @@ if (failures.length === 0) {
     [/127\.0\.0\.1/, '127.0.0.1'],
     [/ngrok|trycloudflare\.com|loca\.lt/, 'tunnel hostname'],
     [/sourceMappingURL=/, 'sourceMappingURL comment'],
+    // The Designer embeds the panel in an iframe that may suppress native dialogs, and a
+    // suppressed confirm() returns false — the action would silently never run. Confirmations
+    // are in-panel instead (see components/UI/ConfirmPanel.tsx). react-router ships a
+    // window.confirm in its blocker path; it is tree-shaken out today, and if a change ever
+    // pulled it in it would have the same problem, so this ban is deliberately unscoped.
+    [/\bconfirm\(/, 'a native confirm() dialog'],
+    // Styles belong in the compiled stylesheet. react-loader-spinner drew through
+    // styled-components, which injected its CSS at runtime; both are gone, and these keep them
+    // from coming back with the next dependency that styles itself at runtime.
+    [/insertRule/, 'runtime style injection (insertRule)'],
+    [/styled-components/, 'the styled-components runtime'],
   ];
   for (const f of [...codeFiles, ...files.filter((f) => f.endsWith('.html'))]) {
     const text = read(BUNDLE, f);

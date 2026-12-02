@@ -1,5 +1,4 @@
 import { Heading, Paragraph } from '../../../components/Typography';
-import waterfallIcon from '../../../assets/waterfall.png';
 import { ErrorBoundary } from '../../../components/ErrorBoundary';
 import Button from '../../../components/UI/Button';
 import { uninstallWaterfall } from '../../../lib/api';
@@ -20,7 +19,7 @@ import { useWaterfallInstall } from '../hooks/useWaterfallInstall';
 import { usePendingPublish } from '../hooks/useWaterfallUpdate';
 import { useWebflow } from '../../../context/webflowContext';
 import Changelog from '../components/Changelog';
-import HorizontalRule from '../../../components/UI/hr';
+import ConfirmPanel from '../../../components/UI/ConfirmPanel';
 
 export default function SetupView() {
   const {
@@ -31,6 +30,9 @@ export default function SetupView() {
     isWaitingForAuth,
     install,
     update,
+    isUpdateConfirmOpen,
+    confirmUpdate,
+    cancelUpdate,
     authorizeAndInstall,
     cancelAuthorize,
   } = useWaterfallInstall();
@@ -39,16 +41,13 @@ export default function SetupView() {
   const pendingPublish = usePendingPublish();
 
   const [isUninstalling, setIsUninstalling] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'uninstall' | 'disconnect' | null>(null);
 
   const hasUpdate = Boolean(isCodeInstalled) && updateKind !== null && updateKind !== 'none';
+  const isConfirming = pendingAction !== null || isUpdateConfirmOpen;
 
   async function handleUninstall() {
-    const confirmed = confirm(
-      'Are you sure you want to uninstall Waterfall?\n\nThis will remove all Waterfall scripts from your site and pages. Publish your site afterwards to remove them from the live site.'
-    );
-
-    if (!confirmed) return;
-
+    setPendingAction(null);
     setIsUninstalling(true);
     try {
       const result = await uninstallWaterfall();
@@ -67,12 +66,7 @@ export default function SetupView() {
   // Deletes the authorization stored for this site when Waterfall isn't installed (the uninstall
   // endpoint also removes any scripts it finds, so it's safe to reuse here)
   async function handleDisconnect() {
-    const confirmed = confirm(
-      "Disconnect Wellspring from this site?\n\nThis deletes the authorization Wellspring stored for this site. To remove Wellspring's access completely, also uninstall the App from your Webflow site settings."
-    );
-
-    if (!confirmed) return;
-
+    setPendingAction(null);
     setIsUninstalling(true);
     try {
       await uninstallWaterfall();
@@ -85,26 +79,23 @@ export default function SetupView() {
     }
   }
 
+  async function cancelPendingAction() {
+    const cancelled = pendingAction;
+    setPendingAction(null);
+    if (!cancelled) return;
+    await webflow.notify({
+      type: 'Info',
+      message:
+        cancelled === 'uninstall'
+          ? 'Uninstall cancelled. Waterfall is still installed on this site.'
+          : 'Disconnect cancelled. Wellspring is still authorized for this site.',
+    });
+  }
+
   return (
     <ErrorBoundary>
-      {/* shrink-0 matters: the scroll container in WaterfallLayout is a column flex, so a
-          shrinkable child gets squeezed to the viewport height instead of keeping its natural
-          height — and anything clipped that way never counts toward the scroller's scrollHeight,
-          so the overflow becomes unreachable. Clip the x axis only. */}
-      <div className="p-3 w-full min-w-0 shrink-0 overflow-x-hidden">
-        <div className="flex items-center gap-3 mb-3">
-          <img src={waterfallIcon} width={36} className="relative -top-0.75 rounded-sm"></img>
-          <Heading level={2}>Waterfall</Heading>
-        </div>
-
-        <Paragraph size="sm" className="text-text2 mb-5">
-          Waterfall is a Javascript library for Webflow that enables developers to build sliders based on SwiperJS with
-          attributes. The Wellspring app helps you create, edit, and manage Waterfalls with an easy-to-use interface.
-        </Paragraph>
-
-        <HorizontalRule className="my-4" />
-
-        <div className="bg-background2 p-3 rounded-lg flex flex-row justify-between items-center">
+      <div className="p-3 flex flex-col gap-5 w-full min-w-0 shrink-0 overflow-x-hidden">
+        <div className="bg-background2 px-2 py-1 rounded-lg flex flex-row justify-between items-center">
           <div className="flex flex-row gap-2">
             <Heading level={4} className="">
               Install
@@ -142,7 +133,6 @@ export default function SetupView() {
             )}
           </div>
 
-          {/* The status badge shows the spinner while checking, so there's nothing to offer here yet */}
           {isAuthorized === null ? null : !isAuthorized ? (
             <div className="flex flex-row gap-2">
               {isWaitingForAuth && (
@@ -157,11 +147,16 @@ export default function SetupView() {
           ) : !isCodeInstalled ? (
             <div className="flex flex-row gap-2">
               {!isInstalling && (
-                <Button onClick={handleDisconnect} icon={faLinkSlash} size="sm" disabled={isUninstalling}>
+                <Button
+                  onClick={() => setPendingAction('disconnect')}
+                  icon={faLinkSlash}
+                  size="sm"
+                  disabled={isUninstalling || isConfirming}
+                >
                   {isUninstalling ? 'Disconnecting...' : 'Disconnect'}
                 </Button>
               )}
-              <Button onClick={install} size="sm" disabled={isInstalling || isUninstalling}>
+              <Button onClick={install} size="sm" disabled={isInstalling || isUninstalling || isConfirming}>
                 {isInstalling ? 'Installing...' : 'Install Code'}
               </Button>
             </div>
@@ -173,17 +168,17 @@ export default function SetupView() {
                   icon={faArrowUp}
                   size="sm"
                   color="primary"
-                  disabled={isInstalling || isUninstalling}
+                  disabled={isInstalling || isUninstalling || isConfirming}
                   tooltip={latestVersion ? `Update to ${latestVersion}` : undefined}
                 >
                   {isInstalling ? 'Updating...' : 'Update'}
                 </Button>
               )}
               <Button
-                onClick={handleUninstall}
+                onClick={() => setPendingAction('uninstall')}
                 icon={faTrash}
                 size="sm"
-                disabled={isUninstalling || isInstalling}
+                disabled={isUninstalling || isInstalling || isConfirming}
                 tooltipAlign="end"
               >
                 {isUninstalling ? 'Uninstalling...' : 'Uninstall'}
@@ -191,6 +186,51 @@ export default function SetupView() {
             </div>
           )}
         </div>
+
+        {isUpdateConfirmOpen && (
+          <ConfirmPanel
+            title={`Update Waterfall from ${installedVersion} to ${latestVersion}?`}
+            confirmLabel="Update"
+            confirmIcon={faArrowUp}
+            onConfirm={confirmUpdate}
+            onCancel={cancelUpdate}
+            busy={isInstalling}
+          >
+            This update contains breaking changes. Attribute names changed, and Waterfall ignores names it no longer
+            recognises, so sliders built on the older version will fall back to their default settings until their
+            attributes are updated. The changelog below lists what changed. Publish your site afterwards to make the
+            update live.
+          </ConfirmPanel>
+        )}
+
+        {pendingAction === 'uninstall' && (
+          <ConfirmPanel
+            title="Uninstall Waterfall?"
+            confirmLabel="Uninstall"
+            confirmIcon={faTrash}
+            onConfirm={handleUninstall}
+            onCancel={cancelPendingAction}
+            busy={isUninstalling}
+          >
+            This removes every Waterfall script from your site and its pages. Publish your site afterwards to remove
+            them from the live site. Your sliders and their attributes stay on the canvas, but they will not run until
+            Waterfall is installed again.
+          </ConfirmPanel>
+        )}
+
+        {pendingAction === 'disconnect' && (
+          <ConfirmPanel
+            title="Disconnect Wellspring from this site?"
+            confirmLabel="Disconnect"
+            confirmIcon={faLinkSlash}
+            onConfirm={handleDisconnect}
+            onCancel={cancelPendingAction}
+            busy={isUninstalling}
+          >
+            This deletes the authorization Wellspring stored for this site. To remove Wellspring&rsquo;s access
+            completely, also uninstall the App from your Webflow site settings.
+          </ConfirmPanel>
+        )}
 
         {isAuthorized === false && (
           <Paragraph size="sm" className="text-text2 mt-3">
@@ -204,9 +244,9 @@ export default function SetupView() {
         {updateKind === 'breaking' && (
           <Paragraph size="sm" className="text-text2 mt-3">
             This site runs Waterfall {installedVersion}, and {latestVersion} contains breaking changes. Waterfall
-            ignores attribute names it no longer recognises, so sliders built on the older version keep working but
-            fall back to their default settings until their attributes are updated. The changelog below marks what
-            changed — review it before updating.
+            ignores attribute names it no longer recognises, so sliders built on the older version keep working but fall
+            back to their default settings until their attributes are updated. The changelog below marks what changed —
+            review it before updating.
           </Paragraph>
         )}
 
@@ -222,8 +262,6 @@ export default function SetupView() {
             Waterfall {pendingPublish} is on this site but hasn't gone live yet. Publish your site to make it live.
           </Paragraph>
         )}
-
-        <HorizontalRule className="my-4" />
 
         <Heading level={4} className="mb-3">
           Changelog

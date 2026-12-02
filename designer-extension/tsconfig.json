@@ -19,8 +19,7 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    "typeRoots": ["./node_modules/@types", "./node_modules/@webflow", "./node_modules/@fortawesome"]
+    "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "src/apps/waterfall/waterfall.d.ts", "src/types/wellflow.d.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]

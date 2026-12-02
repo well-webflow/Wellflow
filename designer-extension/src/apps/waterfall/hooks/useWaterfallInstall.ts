@@ -8,12 +8,13 @@ import { markUpdated } from '../../../lib/updateState';
  * Shared by every view that offers an Install button so they all behave the same.
  */
 export function useWaterfallInstall() {
-  const { isAuthorized, isCodeInstalled, installedVersion, latestVersion, updateKind, checkAuthStatus } = useWebflow();
+  const { isAuthorized, isCodeInstalled, installedVersion, updateKind, checkAuthStatus } = useWebflow();
 
   const pollingIntervalRef = useRef<number | null>(null);
   const pollingTimeoutRef = useRef<number | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
   const [isWaitingForAuth, setIsWaitingForAuth] = useState(false);
+  const [isUpdateConfirmOpen, setIsUpdateConfirmOpen] = useState(false);
 
   /**
    * Applies the pinned Waterfall version. Shared by the first install and by updates,
@@ -53,27 +54,33 @@ export function useWaterfallInstall() {
     await applyWaterfall(() => 'Waterfall installed. Publish your site to make the changes live.');
   }
 
+  const describeUpdate = (version: string) =>
+    `Waterfall updated to ${version}. Publish your site to make the update live.`;
+
   /**
-   * Moves the site to the pinned version.
-   *
-   * A breaking update asks first, naming the consequence: Waterfall ignores attribute
-   * names it doesn't recognise, so an existing slider doesn't error — it quietly falls
-   * back to defaults. That is worth a confirmation the user has to read.
+   * Updates the site to the pinned version.
    */
   async function update() {
+    // If the update is breaking, we want to confirm with the user before applying it
     if (updateKind === 'breaking') {
-      const confirmed = confirm(
-        `Update Waterfall from ${installedVersion} to ${latestVersion}?\n\n` +
-          'This update contains breaking changes. Attribute names changed, and Waterfall ignores ' +
-          'names it no longer recognises, so sliders built on the older version will fall back to ' +
-          'their default settings until their attributes are updated.\n\n' +
-          'The changelog in Setup lists what changed. Publish your site afterwards to make the update live.'
-      );
-
-      if (!confirmed) return;
+      setIsUpdateConfirmOpen(true);
+      return;
     }
 
-    await applyWaterfall((version) => `Waterfall updated to ${version}. Publish your site to make the update live.`);
+    await applyWaterfall(describeUpdate);
+  }
+
+  async function confirmUpdate() {
+    setIsUpdateConfirmOpen(false);
+    await applyWaterfall(describeUpdate);
+  }
+
+  async function cancelUpdate() {
+    setIsUpdateConfirmOpen(false);
+    await webflow.notify({
+      type: 'Info',
+      message: `Update cancelled. This site stays on Waterfall ${installedVersion ?? 'its installed version'}.`,
+    });
   }
 
   function stopPolling() {
@@ -151,6 +158,9 @@ export function useWaterfallInstall() {
     isWaitingForAuth,
     install,
     update,
+    isUpdateConfirmOpen,
+    confirmUpdate,
+    cancelUpdate,
     authorizeAndInstall,
     cancelAuthorize,
   };

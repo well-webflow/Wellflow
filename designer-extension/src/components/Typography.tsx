@@ -6,15 +6,17 @@ interface HeadingProps {
   level: 1 | 2 | 3 | 4 | 5 | 6;
   className?: string;
   children: React.ReactNode;
+  id?: string;
 }
 
 interface ParagraphProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   children: React.ReactNode;
+  id?: string;
 }
 
-export function Heading({ level, children, className }: HeadingProps) {
+export function Heading({ level, children, className, id }: HeadingProps) {
   const Tag = `h${level}` as keyof JSX.IntrinsicElements;
   const defaultClassName = twMerge(
     clsx(
@@ -29,10 +31,14 @@ export function Heading({ level, children, className }: HeadingProps) {
       className
     )
   );
-  return <Tag className={defaultClassName}>{children}</Tag>;
+  return (
+    <Tag className={defaultClassName} id={id}>
+      {children}
+    </Tag>
+  );
 }
 
-export function Paragraph({ size = 'md', children, className }: ParagraphProps) {
+export function Paragraph({ size = 'md', children, className, id }: ParagraphProps) {
   const cls = twMerge(
     clsx(
       {
@@ -44,7 +50,11 @@ export function Paragraph({ size = 'md', children, className }: ParagraphProps) 
       className
     )
   );
-  return <p className={cls}>{children}</p>;
+  return (
+    <p className={cls} id={id}>
+      {children}
+    </p>
+  );
 }
 
 export function Caption({ children, className }: ParagraphProps) {

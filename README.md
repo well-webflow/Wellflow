@@ -47,7 +47,11 @@ npm install
 npm run dev
 ```
 
-`npm run dev` serves the panel on port 1337 for the Designer's development App. To produce the
+`npm run dev` serves the panel on port 1337 for the Designer's development App. The Webflow
+CLI's own `extension serve` runs alongside it on 1338 — both default to 1337, and the one that
+loses the race prints "Port 1337 is already in use". The Designer talks to Vite, because the
+`webflowExtension()` plugin in `vite.config.ts` injects the Designer wrapper and serves
+`/__webflow`. To produce the
 submission artifacts instead:
 
 ```bash

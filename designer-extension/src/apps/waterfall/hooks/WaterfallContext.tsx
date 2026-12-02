@@ -17,7 +17,7 @@ export const useWaterfall = (): WaterfallState => {
   const context = useContext(WaterfallContext);
   if (!context) {
     // During development hot-reload, log warning instead of throwing
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.warn('useWaterfallContext must be used within a Waterfall Provider - this may be a hot-reload issue');
       // Return a minimal fallback to prevent crash during HMR
       return {

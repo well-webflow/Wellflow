@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="@webflow/designer-extension-typings" />
 
 interface ImportMetaEnv {
   /** Dev only: treat the site as authorized and installed. See `lib/devMode.ts`. */

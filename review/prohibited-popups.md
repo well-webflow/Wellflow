@@ -63,8 +63,14 @@ Both are cleared on success, on cancel, and on unmount.
 The call passes `"noopener,noreferrer"` as the features argument, so the authorization window
 cannot reach back into the extension through `window.opener` and no referrer is sent.
 
-## Confirmation dialogs
+## Confirmation dialogs — removed since this response was written
 
-The bundle also contains three `confirm()` calls — breaking-version update, uninstall, and
-disconnect. These are not popup windows, and all three are inside `onClick` handlers, shown
-only in response to a user's click on a destructive action.
+The reviewed bundle (`assets/index-BLyBhK71.js`) contained three `confirm()` calls —
+breaking-version update, uninstall, and disconnect. They were not popup windows, and all three
+sat inside `onClick` handlers, shown only in response to a user's click on a destructive action.
+
+They are gone as of `assets/index-oeNSug0N.js`. All three now confirm in-panel through
+`src/components/UI/ConfirmPanel.tsx`, rendered inline in the Setup tab — no native dialog, no
+portal and no overlay — and each reports its outcome through `webflow.notify`. `verify-bundle.js`
+bans `confirm(` outright, so the build fails if one returns. The current bundle contains zero
+occurrences in every bundled `.js`, `.css` and `.html` file.

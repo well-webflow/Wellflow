@@ -264,9 +264,27 @@ to switch on under Touch & Click, as it was. No part of this is required by the 
 | Changed | `NewWaterfallLayout.tsx` — Create is disabled for an invalid selection, with the reason as its tooltip, so the action is visibly unavailable instead of failing on click. The action re-checks on click, since the selection can change between render and click |
 | Unchanged | `waterfall-nested` is still a normal setting under Touch & Click. Nothing sets it for the user |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
-| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; app chunk `assets/index-CfmrcA-q.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `729f3ed6ec1a0f4e1342ea22dfe48508f15fa8525363d0827f62c586fcc09820`; app chunk `assets/index-B7TLAXKi.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | All three refusal messages are present in the app chunk. `insertRule`, `styled-components` and `confirm(` remain at 0 |
 | Runtime owed | In the Designer: Create is disabled with the reason for each of wrapper / `.swiper` / `.swiper-wrapper`; Create still works inside a `.swiper-slide`, and the published page runs both the outer and the nested slider |
+
+**Second bug found in testing (2026-12-03), not a review finding.** Deleting a slider while its
+settings were open in the edit view left the panel holding a stale element handle, and Save then
+returned without a word — `saveWaterfall` bailed out at `if (!el) return` / `if (!attr) return`,
+so a save against a deleted slider looked exactly like one that worked. The Designer API has no
+"element deleted" event (only `selectedelement`, `mediaquery`, `currentpage`, `currentcmsitem`
+and `currentappmode`), so the panel now checks whether the loaded element still answers at the
+two moments that matter: when the selection changes, since deleting an element changes it, and on
+save. A missing slider unloads, reports through `webflow.notify`, and returns the user to the
+Edit list; every silent `return` in `saveWaterfall` now reports instead.
+
+The slider is deliberately **not** rebuilt. The element was deleted on purpose or by an action
+the user is about to undo, and a replacement would be an empty slider with none of the original's
+content or styling, re-added to a page the user may have just cleared — so the message points at
+the Designer's own undo, which restores the real element. No timer was added: a poll would cost
+API calls for the whole time the panel is open, and the only case the selection-driven check
+misses is a deletion made without the element being selected, which surfaces at the next
+selection change or save anyway.
 
 **Bug found while verifying F3 (2026-12-03), not a review finding.** Creating a second waterfall
 under a name already used classed the new wrapper with a combo chain — `.swiper-slide.my-slider`
@@ -351,7 +369,7 @@ buttons. `npm run verify` fails if `confirm(` reappears.
 | Changed | `verify-bundle.js` — added the banned pattern `/\bconfirm\(/`, so the artifact itself enforces this finding |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors. (`npm run lint` still reports 14 pre-existing warnings under `--max-warnings 0`, all in files this change does not touch.) |
 | Build | `npm run build` passed, new verifier included |
-| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; `sourcemaps.zip` sha256 `ac4da6ecde386cd3f43cc4a0fde4ea76f3359a449508b18b7d848b244bcd1052`; app chunk now `assets/index-CfmrcA-q.js` (was `assets/index-BLyBhK71.js`) |
+| Artifact | `bundle.zip` sha256 `729f3ed6ec1a0f4e1342ea22dfe48508f15fa8525363d0827f62c586fcc09820`; `sourcemaps.zip` sha256 `bb4bc95f561ab2a14ef2eebee2cd68e532e2b5f1f3fb0e02509834d3b0710321`; app chunk now `assets/index-B7TLAXKi.js` (was `assets/index-BLyBhK71.js`) |
 | Artifact check | `confirm(` occurs 0 times in every bundled `.js`, `.css` and `.html` file; `alertdialog` occurs once |
 | Runtime owed | In the Designer on the sandbox site: Uninstall → Cancel, then Uninstall → Confirm; Disconnect → Cancel, then Confirm; breaking Update → Cancel, then Confirm. Each should show the in-panel confirmation and a `webflow.notify` outcome. Disconnect needs the Install → Uninstall → Disconnect order to be reachable. |
 
@@ -362,7 +380,7 @@ referencing the typings directly from `src/vite-env.d.ts`, dropping the non-pack
 in `data-client/tsconfig.json`, and replacing the one `process.env.NODE_ENV` read in
 `WaterfallContext.tsx` with `import.meta.env.DEV`. Both projects now typecheck clean under 5.9.3
 and 6.0.3. Only the last of these changes emitted output; it is why the app chunk is
-`assets/index-CfmrcA-q.js` and the bundle checksum differs from the earlier F4 build. The
+`assets/index-B7TLAXKi.js` and the bundle checksum differs from the earlier F4 build. The
 production bundle now contains no `process.env` reference at all.
 
 **Dev-script change (2026-12-01), not in the artifact.** `npm run dev` ran
@@ -385,7 +403,7 @@ against the one on disk. The F5 build has since refreshed it, so both archives m
 > the button that opened it cannot carry through into confirming, and Escape cancels. The build
 > now enforces this: `verify-bundle.js` fails on `confirm(` anywhere in the bundle, and the
 > submitted `bundle.zip` contains zero occurrences across every `.js`, `.css` and `.html` file.
-> The app chunk is `assets/index-CfmrcA-q.js`, replacing the `assets/index-BLyBhK71.js` named in
+> The app chunk is `assets/index-B7TLAXKi.js`, replacing the `assets/index-BLyBhK71.js` named in
 > the review notes.
 
 **Follow-on — done.** `review/prohibited-popups.md` described the three `confirm()` calls as
@@ -447,7 +465,7 @@ chunk hash — it replaces `index-BLyBhK71.js` in the packet, and the reviewer c
 | Changed | `verify-bundle.js` — added the banned patterns `/insertRule/` and `/styled-components/` |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
 | Build | `npm run build` passed, which is itself the finding's test: the build fails on either new pattern |
-| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; `sourcemaps.zip` sha256 `ac4da6ecde386cd3f43cc4a0fde4ea76f3359a449508b18b7d848b244bcd1052`; app chunk `assets/index-CfmrcA-q.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `729f3ed6ec1a0f4e1342ea22dfe48508f15fa8525363d0827f62c586fcc09820`; `sourcemaps.zip` sha256 `bb4bc95f561ab2a14ef2eebee2cd68e532e2b5f1f3fb0e02509834d3b0710321`; app chunk `assets/index-B7TLAXKi.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | `insertRule`, `styled-components`, `confirm(` and `process.env` each occur 0 times in every bundled `.js`, `.css` and `.html` file (the app chunk alone is 191,291 bytes). The reviewed build had 1 × `insertRule` and 3 × `styled-components` in `assets/index-BLyBhK71.js`. |
 | Side effect | `bundle.zip` is 11.8 KB smaller than the F4 build: 433,611 → 421,447 bytes |
 | Runtime owed | Confirm the overlay still appears and animates during a load in the Designer, in both the light and dark Designer themes |
@@ -532,7 +550,7 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 | State | Evidence | Result |
 |-------|----------|--------|
 | Source verified | Paths/lines cited per card; `npm test` (data-client), `tsc` + `eslint` (extension) | **F3, F4, F5 done** (tsc clean, eslint no errors); F1, F2 pending |
-| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `7ba78d95…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
+| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `729f3ed6…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
 | Installed revision verified | Sandbox `.webflow.io` site, version receipt from the Setup tab | pending |
 | Runtime observed | Marketplace install, panel install, denial path, Update (routine + breaking), Uninstall, Disconnect | pending |
 | Submitted | Submission receipt + `wfpre_…` Preflight receipt | pending |

@@ -12,6 +12,7 @@ import { createWaterfallElement, describeInvalidParent, syncWaterfallNameClass }
 import { findWaterfallSetting } from '../lib/waterfallHelpers';
 import { defaultWaterfallConfig } from '../lib/waterfallConfig';
 import { getBaseAttr, getBreakpointAttr } from '../../../utils/attributes';
+import { ATTR_WATERFALL } from 'well-waterfall/attributes';
 import { Breakpoints } from '../../../utils/breakpoints';
 import { deepCloneWithFunctions } from '../utils/categoryParser';
 import { useWebflow } from '../../../context/webflowContext';
@@ -57,7 +58,7 @@ export function useWaterfallLogic(): WaterfallState {
   };
 
   const navigate = useNavigate();
-  const { isAuthorized, isCodeInstalled } = useWebflow();
+  const { isAuthorized, isCodeInstalled, elementSelected } = useWebflow();
 
   // Update instance names in config whenever waterfallNames changes
   useEffect(() => {
@@ -126,6 +127,58 @@ export function useWaterfallLogic(): WaterfallState {
 
     setIsLoading(false);
   }
+
+  /**
+   * Whether the element a waterfall was loaded from is still on the canvas.
+   *
+   * The Designer API has no "element deleted" event — only selection, breakpoint, page and
+   * app-mode events — so a deleted slider cannot announce itself. A stale handle still looks
+   * like an object and only gives itself away when something is read through it, which either
+   * throws or comes back empty. So the check runs at the two moments that matter: when the
+   * selection changes, because deleting an element changes it, and when the user saves.
+   */
+  async function waterfallIsMissing(el: AnyElement): Promise<boolean> {
+    try {
+      return !(await getAttribute(el, ATTR_WATERFALL));
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Drops a waterfall that is no longer there and sends the user back to the list.
+   *
+   * It deliberately does not rebuild the slider. The element was deleted on purpose or by an
+   * action the user is about to undo, and a replacement would be an empty slider with none of
+   * the content or styling the original had — put back on a page the user may have just
+   * cleared. The Designer's own undo restores the real thing, so the message points at it.
+   */
+  async function handleMissingWaterfall() {
+    await unloadWaterfall();
+    await webflow.notify({
+      type: 'Error',
+      message:
+        'This Waterfall is no longer on the canvas. Undo in the Designer to bring it back, or choose another one to edit.',
+    });
+    navigate('/waterfall/select');
+  }
+
+  // Deleting an element changes the selection, which is what gets us here. Unloading clears
+  // loadedWaterfall, so this cannot re-enter.
+  useEffect(() => {
+    const el = loadedWaterfall?.el;
+    if (!el) return;
+
+    let current = true;
+
+    waterfallIsMissing(el).then((missing) => {
+      if (current && missing) handleMissingWaterfall();
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [elementSelected, loadedWaterfall?.el]);
 
   /**
    * CREATE WATERFALL
@@ -305,9 +358,26 @@ export function useWaterfallLogic(): WaterfallState {
 
   async function saveWaterfall() {
     const el = loadedWaterfall?.el;
-    if (!el) return;
+    if (!el) {
+      await webflow.notify({ type: 'Error', message: 'No Waterfall is loaded, so there was nothing to save.' });
+      return;
+    }
+
+    // Both of these used to return silently, so saving against a deleted slider looked exactly
+    // like a save that worked.
+    if (await waterfallIsMissing(el)) {
+      await handleMissingWaterfall();
+      return;
+    }
+
     const attr = await getAttributes(el);
-    if (!attr) return;
+    if (!attr) {
+      await webflow.notify({
+        type: 'Error',
+        message: 'Could not read this Waterfall. Nothing was saved. Reload it from the Edit tab and try again.',
+      });
+      return;
+    }
 
     const allSettings =
       waterfallConfig?.flatMap((category) => [

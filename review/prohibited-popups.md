@@ -69,7 +69,7 @@ The reviewed bundle (`assets/index-BLyBhK71.js`) contained three `confirm()` cal
 breaking-version update, uninstall, and disconnect. They were not popup windows, and all three
 sat inside `onClick` handlers, shown only in response to a user's click on a destructive action.
 
-They are gone as of `assets/index-BNa-ahbR.js`. All three now confirm in-panel through
+They are gone as of `assets/index-CfmrcA-q.js`. All three now confirm in-panel through
 `src/components/UI/ConfirmPanel.tsx`, rendered inline in the Setup tab — no native dialog, no
 portal and no overlay — and each reports its outcome through `webflow.notify`. `verify-bundle.js`
 bans `confirm(` outright, so the build fails if one returns. The current bundle contains zero

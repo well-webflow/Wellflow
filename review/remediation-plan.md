@@ -264,9 +264,22 @@ to switch on under Touch & Click, as it was. No part of this is required by the 
 | Changed | `NewWaterfallLayout.tsx` — Create is disabled for an invalid selection, with the reason as its tooltip, so the action is visibly unavailable instead of failing on click. The action re-checks on click, since the selection can change between render and click |
 | Unchanged | `waterfall-nested` is still a normal setting under Touch & Click. Nothing sets it for the user |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
-| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; app chunk `assets/index-BNa-ahbR.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; app chunk `assets/index-CfmrcA-q.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | All three refusal messages are present in the app chunk. `insertRule`, `styled-components` and `confirm(` remain at 0 |
 | Runtime owed | In the Designer: Create is disabled with the reason for each of wrapper / `.swiper` / `.swiper-wrapper`; Create still works inside a `.swiper-slide`, and the published page runs both the outer and the nested slider |
+
+**Bug found while verifying F3 (2026-12-03), not a review finding.** Creating a second waterfall
+under a name already used classed the new wrapper with a combo chain — `.swiper-slide.my-slider`
+instead of `.my-slider`. `getOrCreateStyle` in `src/utils/webflowHelpers.ts` accepted any style
+matching the name, and `getOrCreateComboStyle` creates a combo of the waterfall's name under each
+of `swiper`, `swiper-wrapper` and `swiper-slide`, so four styles share that name after the first
+create. A combo is bound to its base chain, so applying one classed the wrapper as a slide as
+well — and the runtime counts slides with `swiperEl.querySelectorAll('.swiper-slide')`, which is
+descendant-wide, so the outer slider's slide count would have included it. The default name
+"New Waterfall" made this the common path: the second create hit it unless renamed first.
+`getOrCreateStyle` now ignores a combo match and looks for the plain class before creating one.
+It predates this review round — `webflowHelpers.ts` is unchanged since the submitted build — and
+elements already created keep the wrong chain until fixed by hand in the Designer.
 
 **Reviewer note (draft).** Paste-ready; adjust once runtime observation is recorded.
 
@@ -338,7 +351,7 @@ buttons. `npm run verify` fails if `confirm(` reappears.
 | Changed | `verify-bundle.js` — added the banned pattern `/\bconfirm\(/`, so the artifact itself enforces this finding |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors. (`npm run lint` still reports 14 pre-existing warnings under `--max-warnings 0`, all in files this change does not touch.) |
 | Build | `npm run build` passed, new verifier included |
-| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; `sourcemaps.zip` sha256 `025ecb29d65b975f9454c8b7a17b36629e0b1a64d30484ab52aff1d40fd8d4f5`; app chunk now `assets/index-BNa-ahbR.js` (was `assets/index-BLyBhK71.js`) |
+| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; `sourcemaps.zip` sha256 `ac4da6ecde386cd3f43cc4a0fde4ea76f3359a449508b18b7d848b244bcd1052`; app chunk now `assets/index-CfmrcA-q.js` (was `assets/index-BLyBhK71.js`) |
 | Artifact check | `confirm(` occurs 0 times in every bundled `.js`, `.css` and `.html` file; `alertdialog` occurs once |
 | Runtime owed | In the Designer on the sandbox site: Uninstall → Cancel, then Uninstall → Confirm; Disconnect → Cancel, then Confirm; breaking Update → Cancel, then Confirm. Each should show the in-panel confirmation and a `webflow.notify` outcome. Disconnect needs the Install → Uninstall → Disconnect order to be reachable. |
 
@@ -349,7 +362,7 @@ referencing the typings directly from `src/vite-env.d.ts`, dropping the non-pack
 in `data-client/tsconfig.json`, and replacing the one `process.env.NODE_ENV` read in
 `WaterfallContext.tsx` with `import.meta.env.DEV`. Both projects now typecheck clean under 5.9.3
 and 6.0.3. Only the last of these changes emitted output; it is why the app chunk is
-`assets/index-BNa-ahbR.js` and the bundle checksum differs from the earlier F4 build. The
+`assets/index-CfmrcA-q.js` and the bundle checksum differs from the earlier F4 build. The
 production bundle now contains no `process.env` reference at all.
 
 **Dev-script change (2026-12-01), not in the artifact.** `npm run dev` ran
@@ -372,7 +385,7 @@ against the one on disk. The F5 build has since refreshed it, so both archives m
 > the button that opened it cannot carry through into confirming, and Escape cancels. The build
 > now enforces this: `verify-bundle.js` fails on `confirm(` anywhere in the bundle, and the
 > submitted `bundle.zip` contains zero occurrences across every `.js`, `.css` and `.html` file.
-> The app chunk is `assets/index-BNa-ahbR.js`, replacing the `assets/index-BLyBhK71.js` named in
+> The app chunk is `assets/index-CfmrcA-q.js`, replacing the `assets/index-BLyBhK71.js` named in
 > the review notes.
 
 **Follow-on — done.** `review/prohibited-popups.md` described the three `confirm()` calls as
@@ -434,7 +447,7 @@ chunk hash — it replaces `index-BLyBhK71.js` in the packet, and the reviewer c
 | Changed | `verify-bundle.js` — added the banned patterns `/insertRule/` and `/styled-components/` |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
 | Build | `npm run build` passed, which is itself the finding's test: the build fails on either new pattern |
-| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; `sourcemaps.zip` sha256 `025ecb29d65b975f9454c8b7a17b36629e0b1a64d30484ab52aff1d40fd8d4f5`; app chunk `assets/index-BNa-ahbR.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `7ba78d953da4860d305d9c3adec3e5c0a5a1ad6a763dce17aaa3a000dff3cb3d`; `sourcemaps.zip` sha256 `ac4da6ecde386cd3f43cc4a0fde4ea76f3359a449508b18b7d848b244bcd1052`; app chunk `assets/index-CfmrcA-q.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | `insertRule`, `styled-components`, `confirm(` and `process.env` each occur 0 times in every bundled `.js`, `.css` and `.html` file (the app chunk alone is 191,291 bytes). The reviewed build had 1 × `insertRule` and 3 × `styled-components` in `assets/index-BLyBhK71.js`. |
 | Side effect | `bundle.zip` is 11.8 KB smaller than the F4 build: 433,611 → 421,447 bytes |
 | Runtime owed | Confirm the overlay still appears and animates during a load in the Designer, in both the light and dark Designer themes |
@@ -519,7 +532,7 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 | State | Evidence | Result |
 |-------|----------|--------|
 | Source verified | Paths/lines cited per card; `npm test` (data-client), `tsc` + `eslint` (extension) | **F3, F4, F5 done** (tsc clean, eslint no errors); F1, F2 pending |
-| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `dcc04674…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
+| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `7ba78d95…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
 | Installed revision verified | Sandbox `.webflow.io` site, version receipt from the Setup tab | pending |
 | Runtime observed | Marketplace install, panel install, denial path, Update (routine + breaking), Uninstall, Disconnect | pending |
 | Submitted | Submission receipt + `wfpre_…` Preflight receipt | pending |

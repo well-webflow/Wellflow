@@ -5,10 +5,25 @@
  * @returns A webflow style
  */
 export async function getOrCreateStyle(style: string) {
-  let webflowStyle = await webflow.getStyleByName(style);
+  // A combo style is bound to the chain it combines with, so applying one to an element drags
+  // that chain along: a wrapper given `.swiper-slide.my-slider` is classed as a slide too.
+  // Several styles can share one name — getOrCreateComboStyle creates a combo named after the
+  // waterfall under each of swiper, swiper-wrapper and swiper-slide — so a name match alone is
+  // not enough to know a style can be applied on its own.
+  const applicable = (found: Style | null) => (found && found.type !== 'combo' ? found : null);
+
+  let webflowStyle = applicable(await webflow.getStyleByName(style));
 
   //FIXME - Webflow cannot correctly check if the style exists because it isn't checking case sensitive, but throws an issue if there is a case insensitive match
-  if (!webflowStyle) webflowStyle = await webflow.getStyleByName(style.toLowerCase());
+  if (!webflowStyle) webflowStyle = applicable(await webflow.getStyleByName(style.toLowerCase()));
+
+  // The name resolved to a combo. The plain class may still exist — it does whenever a waterfall
+  // of this name was created before — so look for it rather than creating a duplicate.
+  if (!webflowStyle) {
+    const lowered = style.toLowerCase();
+    webflowStyle =
+      (await webflow.getAllStyles()).find((s) => s.type !== 'combo' && s.name.toLowerCase() === lowered) ?? null;
+  }
 
   if (!webflowStyle) webflowStyle = await webflow.createStyle(style);
   return webflowStyle;
@@ -107,11 +122,7 @@ export async function removeAttribute(el: AnyElement, attr: string) {
  * @param attr The name of the attribute to set
  * @param value The value to set the attribute to (will be converted to string)
  */
-export async function setAttribute(
-  el: AnyElement,
-  attr: string,
-  value: string | number | boolean | null | undefined
-) {
+export async function setAttribute(el: AnyElement, attr: string, value: string | number | boolean | null | undefined) {
   const stringValue = value?.toString() ?? '';
   if (el.customAttributes) await el.setCustomAttribute(attr, stringValue);
   if (el.type === 'DOM') await el.setAttribute(attr, stringValue);

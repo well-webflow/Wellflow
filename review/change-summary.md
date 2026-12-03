@@ -1,6 +1,6 @@
 # Wellspring — summary of changes for review
 
-Build: `assets/index-BNa-ahbR.js`, `bundle.zip` sha256 `dcc04674…`.
+Build: `assets/index-CfmrcA-q.js`, `bundle.zip` sha256 `7ba78d95…`.
 
 ## Changes/Fixes
 

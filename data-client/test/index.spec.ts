@@ -12,7 +12,7 @@ const SESSION_COOKIE = 'wf_oauth_sid';
 
 const SCHEMA = [
 	'CREATE TABLE IF NOT EXISTS installs (site_id TEXT PRIMARY KEY, access_token TEXT NOT NULL, token_iv TEXT NOT NULL, scopes TEXT, installed_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
-	'CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at INTEGER NOT NULL)',
+	"CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at INTEGER NOT NULL, flow TEXT NOT NULL DEFAULT 'marketplace')",
 ];
 
 const request = (path: string, method = 'GET') =>
@@ -283,6 +283,20 @@ describe('oauth install start', () => {
 		expect(row?.session_id).toBe(sessionId);
 	});
 
+	it('records which flow the install was started from', async () => {
+		const flowOf = async (path: string) => {
+			const res = await app.request(path, {}, env);
+			const state = new URL(res.headers.get('Location')!).searchParams.get('state');
+			const row = await env.DB.prepare('SELECT flow FROM oauth_states WHERE state = ?').bind(state).first<{ flow: string }>();
+			return row?.flow;
+		};
+
+		expect(await flowOf('/auth?flow=panel')).toBe('panel');
+		// A Marketplace install arrives with nothing, and an unrecognised value is not trusted
+		expect(await flowOf('/auth')).toBe('marketplace');
+		expect(await flowOf('/auth?flow=bogus')).toBe('marketplace');
+	});
+
 	it('issues a different state and session on every request', async () => {
 		const first = await app.request('/auth', {}, env);
 		const second = await app.request('/auth', {}, env);
@@ -295,10 +309,16 @@ describe('oauth install start', () => {
 });
 
 describe('oauth callback', () => {
-	const saveState = (state: string, createdAt = Date.now(), sessionId = SESSION) =>
-		env.DB.prepare('INSERT INTO oauth_states (state, session_id, created_at) VALUES (?, ?, ?)')
-			.bind(state, sessionId, createdAt)
+	const saveState = (state: string, createdAt = Date.now(), sessionId = SESSION, flow = 'marketplace') =>
+		env.DB.prepare('INSERT INTO oauth_states (state, session_id, created_at, flow) VALUES (?, ?, ?, ?)')
+			.bind(state, sessionId, createdAt, flow)
 			.run();
+
+	// The two calls the callback makes once the state checks out
+	const exchangeOk = (sites: Array<{ id: string; displayName: string; shortName?: string }>) => {
+		webflow().intercept({ path: '/oauth/access_token', method: 'POST' }).reply(200, { access_token: 'new-token' });
+		webflow().intercept({ path: '/v2/sites' }).reply(200, { sites });
+	};
 	const stateExists = async (state: string) =>
 		!!(await env.DB.prepare('SELECT 1 FROM oauth_states WHERE state = ?').bind(state).first());
 	// Defaults to the session the state was issued to; pass null to send no cookie at all.
@@ -359,6 +379,69 @@ describe('oauth callback', () => {
 
 		expect(res.status).toBe(400);
 		expect(await res.text()).toContain('Authorization expired');
+	});
+
+	it('closes the window only for an install the extension started', async () => {
+		await saveState('panel-state', Date.now(), SESSION, 'panel');
+		exchangeOk([{ id: SITE, displayName: 'Demo Site', shortName: 'demo-site' }]);
+
+		const res = await callback('code=abc&state=panel-state');
+		const html = await res.text();
+
+		expect(res.status).toBe(200);
+		expect(html).toContain('window.close');
+	});
+
+	it('leaves a marketplace install on a page that stays open', async () => {
+		await saveState('market-state');
+		exchangeOk([{ id: SITE, displayName: 'Demo Site', shortName: 'demo-site' }]);
+
+		const res = await callback('code=abc&state=market-state');
+		const html = await res.text();
+
+		expect(res.status).toBe(200);
+		// Nothing closes the window, and the user is told where to go next
+		expect(html).not.toContain('window.close');
+		expect(html).toContain('Apps panel');
+		expect(html).toContain('https://webflow.com/design/demo-site');
+		expect(html).toContain('Demo Site');
+	});
+
+	it('takes the flow from the stored state, not the callback URL', async () => {
+		// Minted as a marketplace install; the request claims otherwise
+		await saveState('forged');
+		exchangeOk([{ id: SITE, displayName: 'Demo Site', shortName: 'demo-site' }]);
+
+		const res = await callback('code=abc&state=forged&flow=panel');
+
+		expect(await res.text()).not.toContain('window.close');
+	});
+
+	it('escapes a site name rather than placing it in the markup as-is', async () => {
+		await saveState('escaping');
+		exchangeOk([{ id: SITE, displayName: '<script>pwn()</script>', shortName: 'demo-site' }]);
+
+		const html = await (await callback('code=abc&state=escaping')).text();
+
+		expect(html).not.toContain('<script>pwn()');
+		expect(html).toContain('&lt;script&gt;pwn()');
+	});
+
+	it('offers a way to start again on every failure, and closes nothing', async () => {
+		await saveState('denied', Date.now(), SESSION, 'panel');
+
+		const pages = [
+			await callback('error=access_denied&state=denied'),
+			await callback('state=no-code'),
+			await callback('code=abc&state=never-issued-either'),
+		];
+
+		for (const res of pages) {
+			const html = await res.text();
+			expect(html).toContain('/auth');
+			expect(html).toContain('Try again');
+			expect(html).not.toContain('window.close');
+		}
 	});
 });
 

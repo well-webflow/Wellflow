@@ -13,5 +13,8 @@ CREATE TABLE IF NOT EXISTS installs (
 CREATE TABLE IF NOT EXISTS oauth_states (
   state       TEXT PRIMARY KEY,
   session_id  TEXT NOT NULL,
-  created_at  INTEGER NOT NULL
+  created_at  INTEGER NOT NULL,
+  -- 'panel' for a popup the extension opened, 'marketplace' for an install from the listing.
+  -- Written when the state is minted; see saveState in src/db.ts.
+  flow        TEXT NOT NULL DEFAULT 'marketplace'
 );

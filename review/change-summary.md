@@ -1,6 +1,6 @@
 # Wellspring — summary of changes for review
 
-Build: `assets/index-B7TLAXKi.js`, `bundle.zip` sha256 `729f3ed6…`.
+Build: `assets/index-B3vP1WII.js`, `bundle.zip` sha256 `e272a9ff…`.
 
 ## Changes/Fixes
 
@@ -9,6 +9,9 @@ Build: `assets/index-B7TLAXKi.js`, `bundle.zip` sha256 `729f3ed6…`.
 - Removed react-loader-spinner, and with it styled-components runtime style injection
 - Build now fails on confirm(), insertRule or styled-components in the bundle
 - Create now refuses a selection that cannot hold a slider, and says what to select
+- OAuth callback no longer closes itself; Marketplace installs land on a page that stays open
+- The install window closes only for the popup the extension opened, verified server-side
+- Every OAuth failure page now stays open and offers a retry
 
 ## Improvements
 
@@ -20,8 +23,9 @@ Build: `assets/index-B7TLAXKi.js`, `bundle.zip` sha256 `729f3ed6…`.
 
 - Prevent Accidental Nested Slider Creation — resolved; creating inside a slide stays allowed
 - Creating inside a slide is the supported nested configuration, so it is not blocked
+- OAuth Callback Does Not Provide a Persistent Installation Outcome — resolved
 - Replace Native Browser Confirmation Dialogs — resolved
 - Remove Runtime Style Injection from the Loader — resolved; zero insertRule, zero styled-components
 - No CSP claim is made: the dependency is gone because it was never needed
 - Correction: our prohibited-popups.md response called those calls click-gated; it now records their removal
-- Not in this build: OAuth callback completion, slider setup guidance
+- Not in this build: slider setup guidance

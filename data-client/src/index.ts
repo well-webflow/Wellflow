@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv } from './types';
 import { requireDesignerAuth } from './auth';
-import { getToken, saveInstall, saveState, consumeState, deleteInstall, OAUTH_STATE_TTL_MS } from './db';
+import { getToken, saveInstall, saveState, consumeState, deleteInstall, OAUTH_STATE_TTL_MS, type OAuthFlow } from './db';
 import { ensureScriptRegistered, applyScript, getAppliedScripts, WebflowError, TokenRevokedError, removeScriptEverywhere } from './webflow';
 import { RELEASES, describeUpdate } from './releases';
 
@@ -13,7 +13,8 @@ interface TokenResponse {
 }
 
 interface SitesResponse {
-	sites: Array<{ id: string; displayName: string }>;
+	// shortName is what addresses a site in the Designer: webflow.com/design/<shortName>
+	sites: Array<{ id: string; displayName: string; shortName?: string }>;
 }
 
 const SCOPES = ['sites:read', 'pages:read', 'authorized_user:read', 'custom_code:read', 'custom_code:write'].join(' ');
@@ -227,6 +228,10 @@ app.get('/auth', async (c) => {
 	const sessionId = crypto.randomUUID();
 	const redirectUri = new URL('/oauth/callback', c.req.url).toString();
 
+	// The extension opens this with ?flow=panel. Anything else, including a missing or
+	// unrecognised value, is a Marketplace install - the flow whose window is never closed.
+	const flow: OAuthFlow = c.req.query('flow') === 'panel' ? 'panel' : 'marketplace';
+
 	setCookie(c, OAUTH_SESSION_COOKIE, sessionId, {
 		httpOnly: true,
 		// Always true in production: the Worker is only served over HTTPS on its custom domain.
@@ -238,7 +243,7 @@ app.get('/auth', async (c) => {
 		maxAge: OAUTH_STATE_TTL_MS / 1000,
 	});
 
-	await saveState(c.env, state, sessionId);
+	await saveState(c.env, state, sessionId, flow);
 
 	const url = new URL('https://webflow.com/oauth/authorize');
 	url.searchParams.set('response_type', 'code');
@@ -250,29 +255,78 @@ app.get('/auth', async (c) => {
 	return c.redirect(url.toString());
 });
 
-/** The page shown in the authorization window. It closes itself so the App can pick up the result. */
-const authPage = (title: string, message: string) => `<!doctype html>
+/** Site names come from the Webflow API, so they are escaped before going into the markup. */
+const escapeHtml = (value: string) =>
+	value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+const shell = (title: string, body: string, script = '') => `<!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<title>${title} · Wellspring</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>${escapeHtml(title)} · Wellspring</title>
 		<style>
 			body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1e1e1e; color: #f5f5f5; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-			main { max-width: 420px; padding: 24px; text-align: center; }
+			main { max-width: 460px; padding: 24px; }
 			h1 { font-size: 18px; margin: 0 0 8px; }
-			p { font-size: 14px; line-height: 1.5; color: #bdbdbd; margin: 0; }
+			p { font-size: 14px; line-height: 1.5; color: #bdbdbd; margin: 0 0 12px; }
+			ul { list-style: none; padding: 0; margin: 0 0 16px; }
+			li { margin: 0 0 8px; font-size: 14px; }
+			a { color: #b8dee8; }
+			.actions { margin-top: 16px; }
+			.actions a { display: inline-block; padding: 8px 14px; border: 1px solid #3b838c; border-radius: 4px; text-decoration: none; }
 		</style>
 	</head>
 	<body>
-		<main>
-			<h1>${title}</h1>
-			<p>${message}</p>
-		</main>
-		<script>
-			setTimeout(() => window.close(), 3000);
-		</script>
+		<main>${body}</main>${script}
 	</body>
 </html>`;
+
+/**
+ * Shown only when the authorization was started from the extension's own popup, which the
+ * panel is polling for. Closing it there returns the user to the Designer they came from.
+ */
+const closingPage = (title: string, message: string) =>
+	shell(
+		title,
+		`<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`,
+		'<script>setTimeout(() => window.close(), 3000);</script>',
+	);
+
+/**
+ * Stays open, and always leaves something to act on. Used for every Marketplace install and
+ * for every failure, including failures of the popup flow: an error the user cannot read is
+ * no better than no error at all.
+ */
+const outcomePage = (title: string, message: string, actions: Array<{ href: string; label: string }> = []) =>
+	shell(
+		title,
+		`<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>` +
+			(actions.length
+				? `<div class="actions">${actions
+						.map((a) => `<a href="${escapeHtml(a.href)}">${escapeHtml(a.label)}</a>`)
+						.join(' ')}</div>`
+				: ''),
+	);
+
+/** The persistent confirmation a Marketplace install lands on. */
+const installedPage = (sites: SitesResponse['sites']) =>
+	shell(
+		'Wellspring installed',
+		`<h1>Wellspring is installed</h1>` +
+			`<p>Authorized for ${sites.length} site${sites.length === 1 ? '' : 's'}. Open a site in the Designer, then find Wellspring in the Apps panel to finish setting it up.</p>` +
+			(sites.length
+				? `<ul>${sites
+						.map((site) => {
+							const name = escapeHtml(site.displayName);
+							return site.shortName
+								? `<li><a href="https://webflow.com/design/${encodeURIComponent(site.shortName)}">${name}</a></li>`
+								: `<li>${name}</li>`;
+						})
+						.join('')}</ul>`
+				: '') +
+			`<p>You can close this window when you are done.</p>`,
+	);
 
 app.get('/oauth/callback', async (c) => {
 	const code = c.req.query('code');
@@ -281,26 +335,40 @@ app.get('/oauth/callback', async (c) => {
 	// carrying a different one, did not come from a flow this Worker began for this browser.
 	const sessionId = getCookie(c, OAUTH_SESSION_COOKIE) ?? '';
 
+	// Starting over is the one action that always helps, so every failure offers it. The flow
+	// comes from the consumed state where it is known, never from this request's query string.
+	const retry = (flow: OAuthFlow = 'marketplace') => ({
+		href: flow === 'panel' ? '/auth?flow=panel' : '/auth',
+		label: 'Try again',
+	});
+
 	// The user denied access (or Webflow reported another error): nothing to exchange
 	if (c.req.query('error')) {
-		if (state) await consumeState(c.env, state, sessionId);
+		const denied = state ? await consumeState(c.env, state, sessionId) : null;
 		deleteCookie(c, OAUTH_SESSION_COOKIE, { path: '/' });
 		return c.html(
-			authPage(
-				'Authorization cancelled',
-				'Wellspring was not connected to your site. You can close this window and click Install in the Wellspring App to try again.',
-			),
+			outcomePage('Authorization cancelled', 'Wellspring was not connected to your site.', [retry(denied?.flow)]),
 		);
 	}
 
 	if (!code || !state) {
-		return c.html(authPage('Authorization incomplete', 'Close this window and start again from the Wellspring App.'), 400);
-	}
-	if (!(await consumeState(c.env, state, sessionId))) {
 		return c.html(
-			authPage(
+			outcomePage(
+				'Authorization incomplete',
+				'This authorization did not come back with everything needed to finish it.',
+				[retry()],
+			),
+			400,
+		);
+	}
+
+	const consumed = await consumeState(c.env, state, sessionId);
+	if (!consumed) {
+		return c.html(
+			outcomePage(
 				'Authorization expired',
-				'This authorization link has expired, was already used, or was started in a different browser. Close this window and start again from the Wellspring App.',
+				'This authorization link has expired, was already used, or was started in a different browser.',
+				[retry()],
 			),
 			400,
 		);
@@ -325,7 +393,10 @@ app.get('/oauth/callback', async (c) => {
 
 	if (!tokenRes.ok) {
 		console.error('Token exchange failed', tokenRes.status, await tokenRes.text());
-		return c.html(authPage('Authorization failed', "Webflow couldn't complete the authorization. Close this window and try again."), 502);
+		return c.html(
+			outcomePage('Authorization failed', "Webflow couldn't complete the authorization.", [retry(consumed.flow)]),
+			502,
+		);
 	}
 
 	const { access_token } = await tokenRes.json<TokenResponse>();
@@ -335,7 +406,12 @@ app.get('/oauth/callback', async (c) => {
 	});
 	if (!sitesRes.ok) {
 		console.error('Listing authorized sites failed', sitesRes.status, await sitesRes.text());
-		return c.html(authPage('Authorization failed', "Webflow couldn't complete the authorization. Close this window and try again."), 502);
+		return c.html(
+			outcomePage('Authorization failed', "Webflow couldn't read the sites this authorization covers.", [
+				retry(consumed.flow),
+			]),
+			502,
+		);
 	}
 	const { sites } = await sitesRes.json<SitesResponse>();
 
@@ -343,7 +419,15 @@ app.get('/oauth/callback', async (c) => {
 		await saveInstall(c.env, { siteId: site.id, accessToken: access_token, scopes: SCOPES });
 	}
 
-	return c.html(authPage('Wellspring connected', `Connected to ${sites.length} site(s). This window will close automatically.`));
+	// Only a popup the extension opened is closed, and only on success. Everything else gets a
+	// page that stays put: a Marketplace install has no panel waiting behind it to pick up.
+	if (consumed.flow === 'panel') {
+		return c.html(
+			closingPage('Wellspring connected', `Connected to ${sites.length} site(s). This window will close automatically.`),
+		);
+	}
+
+	return c.html(installedPage(sites));
 });
 
 app.onError((err, c) => {

@@ -91,7 +91,13 @@ export async function checkStatus(): Promise<SiteStatus> {
  * Opens Webflow authorization in a new window.
  */
 export function launchWebflowAuth() {
-  window.open(`${API_BASE}/auth`, '_blank', 'noopener,noreferrer');
+  // flow=panel tells the callback this window was opened by the extension, so it may close
+  // itself once authorization succeeds. The Worker records the marker against the state it
+  // mints, so the callback never takes it from its own query string.
+  //
+  // This must stay the first statement of the click handler that calls it: an await in front
+  // would lose the user activation browsers require to open a window.
+  window.open(`${API_BASE}/auth?flow=panel`, '_blank', 'noopener,noreferrer');
 }
 
 export class NotAuthorizedError extends Error {}

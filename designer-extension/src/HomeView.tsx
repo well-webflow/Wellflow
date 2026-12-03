@@ -4,7 +4,7 @@ import { Tab, Tabs } from './components/Tabs';
 import { Heading, Paragraph } from './components/Typography';
 import waterfallIcon from './assets/waterfall.png';
 import { useEffect } from 'react';
-import { faBug, faChevronLeft, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faBug, faChevronLeft, faCube, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { useWellflow } from './context/wellspringContext';
 import NavigationLink from './components/UI/NavigationLink';
 import wellspringLogo from './assets/wellspring.png';
@@ -24,7 +24,7 @@ export default function HomeView() {
         <WellflowHeader />
         <div className="flex-1 min-h-0 overflow-y-auto">
           <Tabs headerClasses="" contentClasses="p-3">
-            <Tab label="Apps">
+            <Tab label="Apps" icon={faCube} size="sm">
               <div className="flex flex-col gap-2">
                 <Link to="/waterfall" onClick={() => changeActiveApp('Waterfall')}>
                   <Card size="sm" className="flex items-center gap-3">
@@ -39,7 +39,7 @@ export default function HomeView() {
                 </Link>
               </div>
             </Tab>
-            <Tab label="About">
+            <Tab label="About" size="sm">
               <div className="flex flex-row gap-2 items-baseline">
                 <Heading level={5}>Wellspring</Heading>
                 <Paragraph size="sm" className="text-text2">
@@ -52,12 +52,7 @@ export default function HomeView() {
                 developer creating these apps in my free time. If you appreciate the work, please consider donating.
               </Paragraph>
               <Paragraph size="sm">
-                <a
-                  href="https://heywellspring.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary"
-                >
+                <a href="https://heywellspring.com" target="_blank" rel="noopener noreferrer" className="text-primary">
                   Visit our Website
                 </a>
               </Paragraph>

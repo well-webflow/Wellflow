@@ -6,13 +6,13 @@ import { useState } from 'react';
 import { twMerge } from 'tailwind-merge';
 
 type TabProps = {
+  size: 'sm' | 'lg';
   active?: boolean;
   onClick?: () => void;
   label: string;
   children?: React.ReactNode;
   icon?: IconProp;
   className?: string;
-  /** 'span' when the tab sits inside a link, which is then the interactive element */
   as?: 'button' | 'span';
 };
 
@@ -22,10 +22,11 @@ type TabsProps = {
   children: React.ReactNode;
 };
 
-export const Tab = ({ label, icon, active, onClick, className, as = 'button' }: TabProps) => {
+export const Tab = ({ label, icon, active, onClick, className, as = 'button', size }: TabProps) => {
   const tabStyles = twMerge(
     clsx(
-      'cursor-pointer py-1 px-3 rounded-sm text-base flex flex-row items-center',
+      'cursor-pointer rounded-sm flex flex-row items-center',
+      size === 'sm' ? 'text-sm py-0.5 px-1.5' : 'text-base py-1 px-2',
       active ? 'bg-white text-black hover:text-black font-semibold' : 'bg-none hover:bg-background2 text-text1'
     ),
     className
@@ -53,7 +54,7 @@ export const Tabs = ({ headerClasses, contentClasses, children }: TabsProps) => 
   const tabs = React.Children.toArray(children) as React.ReactElement<TabProps>[];
 
   function headerStyles() {
-    return twMerge(clsx('px-3 py-2 border-b border-border1 flex space-x-3', headerClasses));
+    return twMerge(clsx('px-3 py-2 border-b border-border1 flex space-x-2', headerClasses));
   }
 
   function contentStyles() {
@@ -71,8 +72,8 @@ export const Tabs = ({ headerClasses, contentClasses, children }: TabsProps) => 
               label={tab.props.label}
               onClick={() => setActiveIndex(index)}
               active={activeIndex === index}
+              size={tab.props.size}
             />
-            {index < tabs.length - 1 && <div className="border-l border-border1 h-6 self-center"></div>}
           </React.Fragment>
         ))}
       </div>

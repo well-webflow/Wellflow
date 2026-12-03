@@ -8,7 +8,7 @@ import {
   WaterfallState,
 } from '../waterfall';
 import { getAttribute, getAttributes, removeAttribute, setAttribute } from '../../../utils/webflowHelpers';
-import { createWaterfallElement, syncWaterfallNameClass } from '../lib/waterfallElements';
+import { createWaterfallElement, describeInvalidParent, syncWaterfallNameClass } from '../lib/waterfallElements';
 import { findWaterfallSetting } from '../lib/waterfallHelpers';
 import { defaultWaterfallConfig } from '../lib/waterfallConfig';
 import { getBaseAttr, getBreakpointAttr } from '../../../utils/attributes';
@@ -149,6 +149,15 @@ export function useWaterfallLogic(): WaterfallState {
         type: 'Error',
         message: 'Please install the Waterfall code on your site before creating a Waterfall.',
       });
+      return;
+    }
+
+    // The Create button is disabled for these, but the selection can change between render
+    // and click, so the action checks for itself rather than trusting the button.
+    const selected = await webflow.getSelectedElement();
+    const invalidParent = selected ? await describeInvalidParent(selected) : 'Select an element to create a Waterfall.';
+    if (invalidParent) {
+      webflow.notify({ type: 'Error', message: invalidParent });
       return;
     }
 

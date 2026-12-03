@@ -31,7 +31,7 @@ are ours, because the review notes carried no finding IDs.
 |----|----------------|-----------------|------------|-----------|----------------------|----------------|-------|
 | F1 | OAuth Callback Does Not Provide a Persistent Installation Outcome | unassigned (reviewer lists it as required) | issued finding | Webflow-issued OAuth credential; audience Webflow Data API; resource customer sites; capability Custom Code; type authorization code → access token | Successful installs redirect to the authorized site in Designer **or** show a persistent confirmation with a link and instructions to open Wellspring from the Apps panel; the window closes only for a verified extension-initiated popup flow; error pages stay open and offer an actionable retry | source-verified | Automation + Database |
 | F2 | Add Slider Setup and Usage Guidance | unassigned (required) | issued finding | N/A | After Create, the panel explains that content goes inside `swiper-slide`, that duplicating that element adds slides, and that the script must be installed from Setup; documentation is linked from both Setup and the edit view | source-verified | Automation |
-| F3 | Prevent Accidental Nested Slider Creation | unassigned (required) | issued finding | N/A | Create refuses to build a slider inside an existing Waterfall wrapper and says which element to select instead | source-verified | Automation + Judgment (policy, see card) |
+| F3 | Prevent Accidental Nested Slider Creation | unassigned (required) | issued finding | N/A | Create refuses to build a slider inside an existing Waterfall wrapper and says which element to select instead | **artifact-verified** (runtime owed) | Automation |
 | F4 | Replace Native Browser Confirmation Dialogs | unassigned (recommended) | issued finding | N/A | Update, Uninstall and Disconnect confirm in-panel with Confirm/Cancel controls and report the outcome through `webflow.notify`; no `confirm()` remains | **artifact-verified** (runtime owed) | Automation |
 | F5 | Remove Runtime Style Injection from the Loader | unassigned (recommended) | issued finding | N/A | The loader animation comes from the compiled stylesheet; `react-loader-spinner` is removed; the shipped bundle contains no styled-components runtime injection | **artifact-verified** (runtime owed) | Automation |
 | F6 | Resubmit After Resolving Required Findings | unassigned | issued finding | N/A | Production bundle + matching source maps + review materials + change summary + test steps for Update, Uninstall and Disconnect | missing | Judgment (submission) |
@@ -181,7 +181,8 @@ second slider inside the first.
 
 **Owning layer.** Automation, with one Judgment call (below) that has to be settled first.
 
-**Decided 2026-11-27: option (a), structural elements only.** Nested sliders are an intended
+**Superseded 2026-12-03 — see "Why the rule changed" below. Original decision 2026-11-27: option
+(a), structural elements only.** Nested sliders are an intended
 feature in this codebase:
 `syncWaterfallNameClass` skips a child that carries `ATTR_WATERFALL` because "a nested slider (a
 thumbs or controller waterfall) owns its own name" (`waterfallElements.ts:171`). A blanket ban on
@@ -224,6 +225,65 @@ appears and the message names a suitable parent.
 **Rollback.** Revert the guard; nothing persists.
 
 **Owner.** Kevin.
+
+**Why the rule changed (2026-12-03).** Reading the runtime settled it: nesting is a supported,
+documented feature, and one nesting position is not merely untidy but broken.
+
+- `ATTR_NESTED` (`waterfall-nested`) maps to Swiper's `nested` option in the runtime's
+  `src/modules/general.ts:23`, the panel already exposes it as **Nested** in the Touch/Click
+  module, and Waterfall's README documents it: "Set to `true` on a Swiper nested inside another
+  Swiper with the same direction, so touch events are captured correctly."
+- Thumbs and controller sliders link by **name**, not by nesting — `thumbsConfig` resolves
+  `waterfall-thumbs-swiper` through `getWaterfallByName`. An earlier note in this plan implied
+  nesting was how they are built; that was wrong, and the real nested use case is Swiper's
+  vertical-inside-horizontal.
+- The runtime initializes each slider with `el.querySelector('.swiper')`, where `el` is the
+  element carrying `waterfall` (runtime `src/index.ts:120`). `createWaterfallElement`
+  **prepends**, so a slider created with a wrapper selected lands first in document order: the
+  outer slider initializes on the **inner** slider's element and never builds its own track.
+  That is exactly the gesture the reviewer reported, and it silently breaks a working slider.
+
+Position by position: the wrapper is broken as above; `.swiper` puts a slider where the runtime
+ignores it; `.swiper-wrapper` is the track, whose children must be slides; `.swiper-slide` is
+where a nested slider belongs. So the rule blocks the first three and allows the fourth, which
+still satisfies the issued wording ("selecting an existing Waterfall wrapper does not create
+another slider inside it") without removing the documented feature.
+
+**`waterfall-nested` stays manual (decided 2026-12-03).** An automatic version was built and
+then withdrawn. Because Swiper applies `nested` only to an inner slider matching its parent's
+direction, deriving it means tracking position *and* direction and keeping the attribute in step
+as either changes — more moving parts than the finding calls for. The setting remains the user's
+to switch on under Touch & Click, as it was. No part of this is required by the finding.
+
+**Status — 2026-12-03: implemented, artifact-verified. Runtime observation owed.**
+
+| Item | Value |
+|------|-------|
+| Added | `describeInvalidParent()` in `waterfallElements.ts` — returns the reason a selection cannot hold a slider, or null. Blocks `[waterfall]`, `.swiper`, `.swiper-wrapper`; allows `.swiper-slide`. It reads the selection's own attribute and class chain, so it needs no ancestor walk |
+| Changed | `useWaterfallLogic.ts` — `createWaterfall()` refuses an invalid parent with a `webflow.notify` naming what to select instead |
+| Changed | `NewWaterfallLayout.tsx` — Create is disabled for an invalid selection, with the reason as its tooltip, so the action is visibly unavailable instead of failing on click. The action re-checks on click, since the selection can change between render and click |
+| Unchanged | `waterfall-nested` is still a normal setting under Touch & Click. Nothing sets it for the user |
+| Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
+| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; app chunk `assets/index-BNa-ahbR.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact check | All three refusal messages are present in the app chunk. `insertRule`, `styled-components` and `confirm(` remain at 0 |
+| Runtime owed | In the Designer: Create is disabled with the reason for each of wrapper / `.swiper` / `.swiper-wrapper`; Create still works inside a `.swiper-slide`, and the published page runs both the outer and the nested slider |
+
+**Reviewer note (draft).** Paste-ready; adjust once runtime observation is recorded.
+
+> **Prevent Accidental Nested Slider Creation.** Resolved. Create now refuses a selection that
+> cannot hold a slider and names what to select instead: the Waterfall wrapper itself, the
+> `.swiper` container, and the `.swiper-wrapper` track. The button is disabled with the reason
+> on it, and the action re-checks on click, since the selection can change in between.
+>
+> The wrapper case is the one you reported, and it was worse than a tidiness problem: the
+> runtime initializes each slider with `el.querySelector('.swiper')` and the App inserts the new
+> structure first in document order, so the outer slider would initialize on the inner slider's
+> element and never build its own track.
+>
+> Creating inside a `.swiper-slide` is deliberately still allowed. A slider inside a slide is
+> the nested configuration Swiper's `nested` option exists for, which Waterfall exposes as
+> `waterfall-nested` and documents, so blocking it would remove a supported feature rather than
+> prevent an accident. That option stays the user's to set, under Touch & Click.
 
 ---
 
@@ -278,7 +338,7 @@ buttons. `npm run verify` fails if `confirm(` reappears.
 | Changed | `verify-bundle.js` — added the banned pattern `/\bconfirm\(/`, so the artifact itself enforces this finding |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors. (`npm run lint` still reports 14 pre-existing warnings under `--max-warnings 0`, all in files this change does not touch.) |
 | Build | `npm run build` passed, new verifier included |
-| Artifact | `bundle.zip` sha256 `b9b99082f0a6e6c9ed68d59468e543432d51cda26774a4f8f89a855d08d8232d`; `sourcemaps.zip` sha256 `5fb5644f56e059aa39d104fa7825f6c6756b989c8155f613109a9d3550e5fdf2`; app chunk now `assets/index-oeNSug0N.js` (was `assets/index-BLyBhK71.js`) |
+| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; `sourcemaps.zip` sha256 `025ecb29d65b975f9454c8b7a17b36629e0b1a64d30484ab52aff1d40fd8d4f5`; app chunk now `assets/index-BNa-ahbR.js` (was `assets/index-BLyBhK71.js`) |
 | Artifact check | `confirm(` occurs 0 times in every bundled `.js`, `.css` and `.html` file; `alertdialog` occurs once |
 | Runtime owed | In the Designer on the sandbox site: Uninstall → Cancel, then Uninstall → Confirm; Disconnect → Cancel, then Confirm; breaking Update → Cancel, then Confirm. Each should show the in-panel confirmation and a `webflow.notify` outcome. Disconnect needs the Install → Uninstall → Disconnect order to be reachable. |
 
@@ -289,7 +349,7 @@ referencing the typings directly from `src/vite-env.d.ts`, dropping the non-pack
 in `data-client/tsconfig.json`, and replacing the one `process.env.NODE_ENV` read in
 `WaterfallContext.tsx` with `import.meta.env.DEV`. Both projects now typecheck clean under 5.9.3
 and 6.0.3. Only the last of these changes emitted output; it is why the app chunk is
-`assets/index-oeNSug0N.js` and the bundle checksum differs from the earlier F4 build. The
+`assets/index-BNa-ahbR.js` and the bundle checksum differs from the earlier F4 build. The
 production bundle now contains no `process.env` reference at all.
 
 **Dev-script change (2026-12-01), not in the artifact.** `npm run dev` ran
@@ -312,7 +372,7 @@ against the one on disk. The F5 build has since refreshed it, so both archives m
 > the button that opened it cannot carry through into confirming, and Escape cancels. The build
 > now enforces this: `verify-bundle.js` fails on `confirm(` anywhere in the bundle, and the
 > submitted `bundle.zip` contains zero occurrences across every `.js`, `.css` and `.html` file.
-> The app chunk is `assets/index-oeNSug0N.js`, replacing the `assets/index-BLyBhK71.js` named in
+> The app chunk is `assets/index-BNa-ahbR.js`, replacing the `assets/index-BLyBhK71.js` named in
 > the review notes.
 
 **Follow-on — done.** `review/prohibited-popups.md` described the three `confirm()` calls as
@@ -374,7 +434,7 @@ chunk hash — it replaces `index-BLyBhK71.js` in the packet, and the reviewer c
 | Changed | `verify-bundle.js` — added the banned patterns `/insertRule/` and `/styled-components/` |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
 | Build | `npm run build` passed, which is itself the finding's test: the build fails on either new pattern |
-| Artifact | `bundle.zip` sha256 `b9b99082f0a6e6c9ed68d59468e543432d51cda26774a4f8f89a855d08d8232d`; `sourcemaps.zip` sha256 `5fb5644f56e059aa39d104fa7825f6c6756b989c8155f613109a9d3550e5fdf2`; app chunk `assets/index-oeNSug0N.js`, stylesheet `assets/index-_aT-hDd-.css` |
+| Artifact | `bundle.zip` sha256 `dcc04674baa88cb10efd9b0eef7066b90227f72e370e82f0c0f0e2627224e960`; `sourcemaps.zip` sha256 `025ecb29d65b975f9454c8b7a17b36629e0b1a64d30484ab52aff1d40fd8d4f5`; app chunk `assets/index-BNa-ahbR.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | `insertRule`, `styled-components`, `confirm(` and `process.env` each occur 0 times in every bundled `.js`, `.css` and `.html` file (the app chunk alone is 191,291 bytes). The reviewed build had 1 × `insertRule` and 3 × `styled-components` in `assets/index-BLyBhK71.js`. |
 | Side effect | `bundle.zip` is 11.8 KB smaller than the F4 build: 433,611 → 421,447 bytes |
 | Runtime owed | Confirm the overlay still appears and animates during a load in the Designer, in both the light and dark Designer themes |
@@ -395,7 +455,7 @@ region. The `Puff` component did neither.
 > **Remove Runtime Style Injection from the Loader.** Resolved. `react-loader-spinner` is
 > uninstalled and the `Puff` loader is replaced by two rings animated from `@keyframes
 > loader-rings` in `src/index.css`, which compiles into the bundled stylesheet
-> (`assets/index-_aT-hDd-.css`). The submitted bundle contains zero occurrences of `insertRule`
+> (`assets/index-KYv_-395.css`). The submitted bundle contains zero occurrences of `insertRule`
 > and zero of `styled-components` across every `.js`, `.css` and `.html` file; the reviewed build
 > had one and three respectively in `assets/index-BLyBhK71.js`. `verify-bundle.js` now fails the
 > build on either pattern, so the removal is enforced rather than asserted. The bundle is 11.8 KB
@@ -458,8 +518,8 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 
 | State | Evidence | Result |
 |-------|----------|--------|
-| Source verified | Paths/lines cited per card; `npm test` (data-client), `tsc` + `eslint` (extension) | **F4, F5 done** (tsc clean, eslint no errors); F1–F3 pending |
-| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F4, F5 done** (bundle.zip `b9b99082…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1–F3 pending |
+| Source verified | Paths/lines cited per card; `npm test` (data-client), `tsc` + `eslint` (extension) | **F3, F4, F5 done** (tsc clean, eslint no errors); F1, F2 pending |
+| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `dcc04674…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
 | Installed revision verified | Sandbox `.webflow.io` site, version receipt from the Setup tab | pending |
 | Runtime observed | Marketplace install, panel install, denial path, Update (routine + breaking), Uninstall, Disconnect | pending |
 | Submitted | Submission receipt + `wfpre_…` Preflight receipt | pending |
@@ -480,7 +540,7 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 
 ## Verdict
 
-`NOT READY TO RESUBMIT` — F4 and F5, the two findings the reviewer listed as recommended, are
-implemented and artifact-verified; both still owe a runtime observation. All three findings the
-reviewer marked as required — F1 (OAuth completion), F2 (slider guidance), F3 (nested-slider
-validation) — are not started. This states partner readiness, not any Webflow decision.
+`NOT READY TO RESUBMIT` — F3, F4 and F5 are implemented and artifact-verified; all three still
+owe a runtime observation in the Designer. Two required findings remain unstarted: F1 (OAuth
+callback completion) and F2 (slider setup guidance, which is also waiting on a documentation
+page that does not exist yet). This states partner readiness, not any Webflow decision.

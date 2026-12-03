@@ -30,6 +30,48 @@ const isStructural = (name: string) => STRUCTURAL_CLASSES.includes(name);
 // What the wrapper was classed before it took the waterfall's name
 const LEGACY_WRAPPER_CLASS = 'waterfall';
 
+const styleNames = async (el: AnyElement): Promise<string[]> => {
+  if (!el.styles) return [];
+  return ((await el.getStyles()) ?? []).filter((style): style is Style => style !== null).map((style) => style.name);
+};
+
+/**
+ * Why a slider cannot be created inside `el`, or null when it can.
+ *
+ * Three of the four places inside an existing slider are wrong, and one is right:
+ *
+ * - **The wrapper** (the element carrying `waterfall`) breaks the slider that is already
+ *   there. The runtime initializes each slider with `el.querySelector('.swiper')`, and a
+ *   slider created here is *prepended*, so it comes first in document order — the outer
+ *   slider would initialize on the inner slider's element and never build its own track.
+ * - **`.swiper`** would put a slider between the container and its track, where the runtime
+ *   ignores it.
+ * - **`.swiper-wrapper`** is the track. Its children have to be slides; anything else is laid
+ *   out as though it were one.
+ * - **`.swiper-slide`** is the right place, and is allowed. A slider inside a slide is the
+ *   configuration Swiper's `nested` option exists for; that option stays the user's to set,
+ *   under Touch & Click, because it applies only when the inner slider runs the same way as
+ *   the outer one.
+ */
+export async function describeInvalidParent(el: AnyElement): Promise<string | null> {
+  if (await getAttribute(el, ATTR_WATERFALL)) {
+    return 'This element is already a Waterfall. Creating a slider inside it would stop the existing one from running. Select an element outside it, or one of its slides to build a nested slider.';
+  }
+
+  const names = await styleNames(el);
+
+  if (names.includes('swiper-wrapper')) {
+    return 'This element is a slider track, so everything inside it has to be a slide. Select one of its slides to build a nested slider.';
+  }
+
+  if (names.includes('swiper')) {
+    return 'This element is a slider container. Select one of its slides to build a nested slider, or an element outside the slider.';
+  }
+
+  return null;
+}
+
+
 export const createWaterfallElement = async (
   waterfallConfig: WaterfallCategory[],
   mode: WaterfallContentType = 'static',

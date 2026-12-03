@@ -1,6 +1,6 @@
 # Wellspring — summary of changes for review
 
-Build: `assets/index-oeNSug0N.js`, `bundle.zip` sha256 `b9b99082…`.
+Build: `assets/index-BNa-ahbR.js`, `bundle.zip` sha256 `dcc04674…`.
 
 ## Changes/Fixes
 
@@ -8,6 +8,7 @@ Build: `assets/index-oeNSug0N.js`, `bundle.zip` sha256 `b9b99082…`.
 - Replaced the loader's spinner dependency with a CSS animation in the compiled stylesheet
 - Removed react-loader-spinner, and with it styled-components runtime style injection
 - Build now fails on confirm(), insertRule or styled-components in the bundle
+- Create now refuses a selection that cannot hold a slider, and says what to select
 
 ## Improvements
 
@@ -17,8 +18,10 @@ Build: `assets/index-oeNSug0N.js`, `bundle.zip` sha256 `b9b99082…`.
 
 ## Resolution notes
 
+- Prevent Accidental Nested Slider Creation — resolved; creating inside a slide stays allowed
+- Creating inside a slide is the supported nested configuration, so it is not blocked
 - Replace Native Browser Confirmation Dialogs — resolved
 - Remove Runtime Style Injection from the Loader — resolved; zero insertRule, zero styled-components
 - No CSP claim is made: the dependency is gone because it was never needed
 - Correction: our prohibited-popups.md response called those calls click-gated; it now records their removal
-- Not in this build: OAuth callback completion, slider guidance, nested-slider validation
+- Not in this build: OAuth callback completion, slider setup guidance

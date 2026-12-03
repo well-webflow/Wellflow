@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { twMerge } from 'tailwind-merge';
 
 type TabProps = {
-  size: 'sm' | 'lg';
+  size?: 'sm' | 'lg';
   active?: boolean;
   onClick?: () => void;
   label: string;
@@ -22,7 +22,7 @@ type TabsProps = {
   children: React.ReactNode;
 };
 
-export const Tab = ({ label, icon, active, onClick, className, as = 'button', size }: TabProps) => {
+export const Tab = ({ label, icon, active, onClick, className, as = 'button', size = 'lg' }: TabProps) => {
   const tabStyles = twMerge(
     clsx(
       'cursor-pointer rounded-sm flex flex-row items-center',

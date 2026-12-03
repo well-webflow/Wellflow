@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import Button from '../../../../components/UI/Button';
 import { useWaterfall } from '../../hooks/WaterfallContext';
@@ -6,6 +7,7 @@ import { useWebflow } from '../../../../context/webflowContext';
 import { Input } from '../../../../components/UI/Input';
 import { ATTR_WATERFALL } from 'well-waterfall/attributes';
 import BreakpointSelector from '../../components/BreakpointSelector';
+import { describeInvalidParent } from '../../lib/waterfallElements';
 
 export default function NewWaterfallLayout() {
   const { createWaterfall, loadedWaterfall, updateWaterfall } = useWaterfall();
@@ -15,8 +17,29 @@ export default function NewWaterfallLayout() {
     updateWaterfall(ATTR_WATERFALL, e.target.value);
   };
 
+  // Why the current selection can't hold a slider, if it can't. Checked here so Create is
+  // visibly unavailable with the reason on it, rather than failing after the click.
+  const [invalidParent, setInvalidParent] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+
+    if (!elementSelected) {
+      setInvalidParent(null);
+      return;
+    }
+
+    describeInvalidParent(elementSelected).then((reason) => {
+      if (current) setInvalidParent(reason);
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [elementSelected]);
+
   const hasName = loadedWaterfall?.name && loadedWaterfall.name.trim() !== '';
-  const canCreate = Boolean(elementSelected?.children && hasName);
+  const canCreate = Boolean(elementSelected?.children && hasName && !invalidParent);
 
   return (
     <div>
@@ -38,7 +61,7 @@ export default function NewWaterfallLayout() {
           disabledTooltip={
             !elementSelected?.children
               ? 'Select an element to create a Waterfall'
-              : 'Enter a Waterfall name to continue'
+              : (invalidParent ?? 'Enter a Waterfall name to continue')
           }
           tooltipAlign="end"
         >

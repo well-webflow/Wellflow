@@ -3,6 +3,11 @@
 	// Must match the Worker name in the Cloudflare dashboard, or a Workers Build fails.
 	"name": "wellspring-docs",
 	"compatibility_date": "2026-12-03",
+	// Pages gives every branch a preview URL with no setup; on Workers it is opt-in. These two
+	// keys plus "preview builds" in the dashboard get the same thing: a URL per branch while a
+	// page is being written. Previews do not inherit production settings.
+	"preview_urls": true,
+	"previews": {},
 	// No "main": this Worker serves the built site and nothing else.
 	"assets": {
 		"directory": "./.vitepress/dist/",

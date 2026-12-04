@@ -1,0 +1,14 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	// Must match the Worker name in the Cloudflare dashboard, or a Workers Build fails.
+	"name": "wellspring-docs",
+	"compatibility_date": "2026-12-03",
+	// No "main": this Worker serves the built site and nothing else.
+	"assets": {
+		"directory": "./.vitepress/dist/",
+		// VitePress emits its own 404.html, so serve that rather than rewriting misses to index.
+		"not_found_handling": "404-page",
+		// Files keep their path, folder indexes get a trailing slash — what cleanUrls expects.
+		"html_handling": "auto-trailing-slash"
+	}
+}

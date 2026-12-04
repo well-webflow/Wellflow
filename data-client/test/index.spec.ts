@@ -122,17 +122,17 @@ describe('status', () => {
 		});
 	});
 
-	it('still offers the update when the changelog is empty', async () => {
-		// RELEASES is deliberately empty, so there is nothing to list and nothing marked
-		// breaking - but a site behind the pin must still be told an update exists.
+	it('flags a site behind the pin as breaking across the 1.7.0 rename', async () => {
+		// 1.7.0 renamed every attribute prefix to wtf-, so any site on an older version
+		// crosses a breaking release on the way to the pin and has to be warned.
 		const body = await statusWithVersion('1.5.1');
 
-		expect(body).toMatchObject({ installed: true, installedVersion: '1.5.1', updateKind: 'routine' });
-		expect(body.updateReleases).toEqual([]);
+		expect(body).toMatchObject({ installed: true, installedVersion: '1.5.1', updateKind: 'breaking' });
+		expect(body.updateReleases).toMatchObject([{ version: '1.7.0', breaking: true }]);
 	});
 
-	// The kind and the list come from the release history, which is empty for now, so these
-	// cover the logic against their own fixtures rather than whatever happens to be shipped.
+	// The kind and the list come from the release history, so these cover the logic against
+	// their own fixtures rather than whatever happens to be shipped.
 	describe('describeUpdate', () => {
 		const RELEASES_FIXTURE = [
 			{ version: '2.0.0', date: '2026-01-03', breaking: true, summary: 'Breaking.' },

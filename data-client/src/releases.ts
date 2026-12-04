@@ -40,18 +40,20 @@ export interface Release {
 
 /** Newest first. */
 export const RELEASES: Release[] = [
-	// Deliberately empty. Waterfall has no sites on an older version to warn, so there is
-	// nothing worth listing yet; the plumbing stays so a release can be announced the moment
-	// one matters. Add newest-first, and remember an entry here is what makes an upgrade
-	// report as breaking - with the list empty every hop reads as routine.
-	//
-	// {
-	// 	version: '1.6.0',
-	// 	date: '2026-11-21',
-	// 	breaking: true,
-	// 	summary: 'One line, shown as the headline.',
-	// 	changes: ['Specifics, shown as bullets underneath.'],
-	// },
+	// Add newest-first. An entry here is what makes an upgrade report as breaking; a hop
+	// that crosses no listed release reads as routine.
+	{
+		version: '1.7.0',
+		date: '2026-12-04',
+		breaking: true,
+		summary: 'Every attribute prefix changed from waterfall- to wtf-.',
+		changes: [
+			'The attribute naming a slider is now wtf-instance instead of waterfall.',
+			'Control elements use wtf-el instead of waterfall-el.',
+			'Every setting follows the same rule: waterfall-loop is now wtf-loop, and so on.',
+			'Old attributes are ignored rather than translated, so any setting left on the old name falls back to its default.',
+		],
+	},
 ];
 
 export type UpdateKind = 'none' | 'routine' | 'breaking';

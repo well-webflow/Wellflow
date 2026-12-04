@@ -20,7 +20,7 @@ interface SitesResponse {
 const SCOPES = ['sites:read', 'pages:read', 'authorized_user:read', 'custom_code:read', 'custom_code:write'].join(' ');
 
 // Update src/releases.ts first, then bump this and the hash, then deploy the worker, then publish the extension.
-const WATERFALL_VERSION = '1.6.0';
+const WATERFALL_VERSION = '1.7.0';
 
 export const WELL_WATERFALL = {
 	displayName: 'Well Waterfall',
@@ -29,7 +29,7 @@ export const WELL_WATERFALL = {
 	// SHA-256 of dist/well-waterfall.umd.js in the published tarball for the version above.
 	// Recompute on every bump: npm pack well-waterfall@<version>, then
 	// openssl dgst -sha256 -binary dist/well-waterfall.umd.js | openssl base64 -A
-	integrityHash: 'sha256-tkslpcSrmMuy9PzYsw8BK6mcLAEH8BxWnfYGdm7RkXg=',
+	integrityHash: 'sha256-MUWtfaebD5WickUp5UnX4YsBuN45IBeQWcEM+fAwF2Q=',
 	location: 'footer' as const,
 };
 

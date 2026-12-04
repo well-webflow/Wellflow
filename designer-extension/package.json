@@ -22,7 +22,7 @@
     "react-dom": "^18.2.0",
     "react-router": "^7.1.5",
     "tailwind-merge": "^3.0.2",
-    "well-waterfall": "1.6.0"
+    "well-waterfall": "1.7.0"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.2",

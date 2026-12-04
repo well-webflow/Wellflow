@@ -99,9 +99,9 @@ Waterfall Settings can be added via the Wellflow App.
 
 ## Attribute Naming Convention
 
-If you need to add an attribute manually for some reason, each attribute is named after the SwiperJS parameter, with a `waterfall-` prefix. For example, direction is managed through attribute `[waterfall-direction]=horizontal`.
+If you need to add an attribute manually for some reason, each attribute is named after the SwiperJS parameter, with a `wtf-` prefix. For example, direction is managed through attribute `[wtf-direction]=horizontal`.
 
-Parameters that belong to an object (Ex. enabled parameter in the freeMode object) have the group prefixed as well - `[waterfall-free-mode-enabled]=true`. 
+Parameters that belong to an object (Ex. enabled parameter in the freeMode object) have the group prefixed as well - `[wtf-free-mode-enabled]=true`. 
 
 A full list of attributes can be found at `src/lib/attributes.ts`. Swiper Elements are managed with attributes found at `/src/lib/elements.ts`.
 

@@ -106,10 +106,10 @@ export function useWaterfallLogic(): WaterfallState {
   async function getWaterfallName(el: AnyElement) {
     let name;
     if (el.customAttributes) {
-      name = await el.getCustomAttribute('waterfall');
+      name = await el.getCustomAttribute(ATTR_WATERFALL);
     }
     if (el.type === 'DOM') {
-      name = await el.getAttribute('waterfall');
+      name = await el.getAttribute(ATTR_WATERFALL);
     }
     if (name) return name;
     else return null;
@@ -262,7 +262,7 @@ export function useWaterfallLogic(): WaterfallState {
       const item = findWaterfallSetting(updatedProps, baseAttr);
       if (item) {
         if (item.exclusiveAttrs) {
-          // The attribute that's present names the option, so 'waterfall-loop="true"' reads back as 'loop'
+          // The attribute that's present names the option, so 'wtf-loop="true"' reads back as 'loop'
           const option = Object.keys(item.exclusiveAttrs).find((key) => item.exclusiveAttrs![key] === baseAttr);
           if (option && attr.value === 'true') item.value = option;
         } else if (breakpoint) {
@@ -349,7 +349,7 @@ export function useWaterfallLogic(): WaterfallState {
     setWaterfallConfig(configWithInstances);
 
     // Update the loaded waterfall name if the waterfall attribute is being updated
-    if (propAttrName === 'waterfall' && loadedWaterfall) {
+    if (propAttrName === ATTR_WATERFALL && loadedWaterfall) {
       setLoadedWaterfall({ ...loadedWaterfall, name: newValue });
     }
 
@@ -390,8 +390,8 @@ export function useWaterfallLogic(): WaterfallState {
       if (loadedWaterfall?.name) {
         // Read the stored name before overwriting it, so a rename can carry the
         // name class on the swiper elements over to the new name
-        const storedName = await getAttribute(el, 'waterfall');
-        await setAttribute(el, 'waterfall', loadedWaterfall.name);
+        const storedName = await getAttribute(el, ATTR_WATERFALL);
+        await setAttribute(el, ATTR_WATERFALL, loadedWaterfall.name);
         await syncWaterfallNameClass(el, storedName ?? null, loadedWaterfall.name);
       }
 
@@ -447,7 +447,7 @@ export function useWaterfallLogic(): WaterfallState {
     }
 
     // Update the name
-    const name = await getAttribute(el, 'waterfall');
+    const name = await getAttribute(el, ATTR_WATERFALL);
     if (name) setLoadedWaterfall({ name, el });
 
     await webflow.notify({

@@ -40,7 +40,7 @@ const styleNames = async (el: AnyElement): Promise<string[]> => {
  *
  * Three of the four places inside an existing slider are wrong, and one is right:
  *
- * - **The wrapper** (the element carrying `waterfall`) breaks the slider that is already
+ * - **The wrapper** (the element carrying `wtf-instance`) breaks the slider that is already
  *   there. The runtime initializes each slider with `el.querySelector('.swiper')`, and a
  *   slider created here is *prepended*, so it comes first in document order — the outer
  *   slider would initialize on the inner slider's element and never build its own track.

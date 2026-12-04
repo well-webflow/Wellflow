@@ -65,7 +65,7 @@ export function addDefaultSettings(defaultWaterfallSettings: WaterfallConfig, wa
  * Converts a waterfall's name into the kebab-case class that identifies its
  * swiper, swiper-wrapper and swiper-slide elements, so each slider on a page can
  * be styled on its own (`.swiper.my-slider`, `.swiper-slide.my-slider`, ...).
- * @param name The waterfall name, as stored in the `waterfall` attribute
+ * @param name The waterfall name, as stored in the `wtf-instance` attribute
  * @returns The class name, or '' when the name has no usable characters
  */
 export function waterfallNameToClass(name: string): string {

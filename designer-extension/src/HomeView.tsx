@@ -4,7 +4,7 @@ import { Tab, Tabs } from './components/Tabs';
 import { Heading, Paragraph } from './components/Typography';
 import waterfallIcon from './assets/waterfall.png';
 import { useEffect } from 'react';
-import { faBug, faChevronLeft, faCube, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faBug, faChevronLeft, faCircleQuestion, faCube, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { useWellflow } from './context/wellspringContext';
 import NavigationLink from './components/UI/NavigationLink';
 import wellspringLogo from './assets/wellspring.png';
@@ -109,6 +109,15 @@ export function WellflowHeader() {
             <img src={wellspringLogo} alt="Wellspring Logo" width={80} height={20} className="" />
           )}
         </div>
+
+        {/* Sits opposite the app name, so documentation is one click away from every view
+            inside the app — Setup and the edit screens included. There is nothing app-specific
+            to point at on the home view, so it only appears once an app is open. */}
+        {activeApp && (
+          <NavigationLink to={activeApp.helpUrl} target="_blank" icon={faCircleQuestion}>
+            Help
+          </NavigationLink>
+        )}
       </div>
     </>
   );

@@ -5,6 +5,13 @@ interface WellflowApp {
   id: string;
   name: string;
   imageSrc: string;
+  /**
+   * Where the Help link in the name bar points, so every view inside the app is one click from
+   * it. Today that is the app's marketing page; it moves to the documentation site once that
+   * has content. Waterfall's runtime prints the marketing URL to the console on every site it
+   * runs on — that is deliberate and independent of this.
+   */
+  helpUrl: string;
 }
 
 const approvedApps: WellflowApp[] = [
@@ -12,6 +19,7 @@ const approvedApps: WellflowApp[] = [
     id: 'waterfall',
     name: 'Waterfall',
     imageSrc: waterfallIcon,
+    helpUrl: 'https://heywellspring.com/apps/waterfall',
   },
 ];
 

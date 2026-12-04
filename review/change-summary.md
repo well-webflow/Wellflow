@@ -1,6 +1,6 @@
 # Wellspring — summary of changes for review
 
-Build: `assets/index-B3vP1WII.js`, `bundle.zip` sha256 `e272a9ff…`.
+Build: `assets/index-C6j0bh1F.js`, `bundle.zip` sha256 `8c54bf98…`.
 
 ## Changes/Fixes
 

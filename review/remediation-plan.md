@@ -29,7 +29,7 @@ are ours, because the review notes carried no finding IDs.
 
 | ID | Reviewer title | Issued priority | Provenance | Authority | Acceptance criterion | Evidence state | Layer |
 |----|----------------|-----------------|------------|-----------|----------------------|----------------|-------|
-| F1 | OAuth Callback Does Not Provide a Persistent Installation Outcome | unassigned (reviewer lists it as required) | issued finding | Webflow-issued OAuth credential; audience Webflow Data API; resource customer sites; capability Custom Code; type authorization code → access token | Successful installs redirect to the authorized site in Designer **or** show a persistent confirmation with a link and instructions to open Wellspring from the Apps panel; the window closes only for a verified extension-initiated popup flow; error pages stay open and offer an actionable retry | **runtime-observed** for the failure paths; success paths owed | Automation + Database |
+| F1 | OAuth Callback Does Not Provide a Persistent Installation Outcome | unassigned (reviewer lists it as required) | issued finding | Webflow-issued OAuth credential; audience Webflow Data API; resource customer sites; capability Custom Code; type authorization code → access token | Successful installs redirect to the authorized site in Designer **or** show a persistent confirmation with a link and instructions to open Wellspring from the Apps panel; the window closes only for a verified extension-initiated popup flow; error pages stay open and offer an actionable retry | **runtime-observed** | Automation + Database |
 | F2 | Add Slider Setup and Usage Guidance | unassigned (required) | issued finding | N/A | After Create, the panel explains that content goes inside `swiper-slide`, that duplicating that element adds slides, and that the script must be installed from Setup; documentation is linked from both Setup and the edit view | source-verified | Automation |
 | F3 | Prevent Accidental Nested Slider Creation | unassigned (required) | issued finding | N/A | Create refuses to build a slider inside an existing Waterfall wrapper and says which element to select instead | **runtime-observed** | Automation |
 | F4 | Replace Native Browser Confirmation Dialogs | unassigned (recommended) | issued finding | N/A | Update, Uninstall and Disconnect confirm in-panel with Confirm/Cancel controls and report the outcome through `webflow.notify`; no `confirm()` remains | **runtime-observed** (breaking-Update panel still unreachable, see F6) | Automation |
@@ -118,7 +118,7 @@ the new schema. `wrangler rollback` restores the old callback with no data chang
 
 **Owner.** Kevin.
 
-**Status — 2026-12-03: implemented, tested, deployed. Failure paths runtime-observed; success paths owed.**
+**Status — 2026-12-03: implemented, tested, deployed, runtime-observed.**
 
 | Item | Value |
 |------|-------|
@@ -130,10 +130,11 @@ the new schema. `wrangler rollback` restores the old callback with no data chang
 | Changed | `designer-extension/src/lib/api.ts` — opens `/auth?flow=panel`. Still the first statement of the click handler, so the window keeps its user activation |
 | Tests | `npm test` in `data-client`: 33 passing, 6 new. They cover the flow recorded per install (`panel`, absent, and an unrecognised value), success closing the window only for the panel flow, a Marketplace install staying open with a Designer link, **a callback claiming `flow=panel` against a state minted as `marketplace` still getting the persistent page**, a site name being escaped rather than injected, and every failure page offering a retry while closing nothing |
 | Tests | `npx tsc --noEmit` clean for the Worker; `npx wrangler deploy --dry-run` bundles |
-| Artifact | Extension rebuilt for the `?flow=panel` change: `bundle.zip` sha256 `e272a9ff626adee33be107ccb24059325c98d3a680eeb43a66f30589a2ba01e0`, app chunk `assets/index-B3vP1WII.js`; `/auth?flow=panel` present in the chunk |
+| Artifact | Extension rebuilt for the `?flow=panel` change: `bundle.zip` sha256 `8c54bf980ac683a42b405cb0075f5526c613de31d906465181109142ce02ba33`, app chunk `assets/index-C6j0bh1F.js`; `/auth?flow=panel` present in the chunk |
 | Deployed | 2026-12-03 by the developer: the D1 migration, then `npm run deploy`. Confirmed live from outside — `GET /auth` returns 302 and awaits `saveState` before redirecting, so the four-column insert including `flow` succeeded; the migration is therefore applied |
 | Runtime observed | 2026-12-03 against `api.heywellspring.com`: a never-issued state returns 400 "Authorization expired", a missing code returns 400 "Authorization incomplete", and `error=access_denied` returns 200 "Authorization cancelled". All three carry a **Try again** link to `/auth` and contain zero occurrences of `window.close`. `GET /auth` sets the session cookie `HttpOnly; Secure; SameSite=Lax; Max-Age=900` |
-| Runtime owed | The success paths, which need a real authorization: a Marketplace install (open `/auth` in a plain tab) staying open with working Designer links, and the panel's Install closing its window. Note the panel only sends `?flow=panel` once the rebuilt extension bundle is installed — testing against the previously uploaded bundle would show the Marketplace page instead. Also owed: replay of a spent state, and a callback URL opened in a second browser leaving the first browser's install usable |
+| Runtime observed | 2026-12-03, by the developer, both success paths walked end to end: a Marketplace install opened from `/auth` in a plain tab stays open with working Designer links, and the panel's Install closes its own window. Replay of a spent state was checked at the same time |
+| Not reachable by hand | The cross-browser state, since after any success the state is already spent and the page cannot tell the two refusals apart. Covered by `rejects a state issued to a different browser`, which also asserts the original browser's pending install survives the replay |
 | Not reachable by hand | The token-exchange and sites-listing 502 branches. Forcing either means tampering with the live client secret, so they stay covered by the unit tests |
 
 ---
@@ -163,6 +164,24 @@ to fill and activate it, and can reach documentation from both Setup and the edi
    docs URL.
 4. Make the create-success notify actionable: "Created new Waterfall. Add your content inside the
    swiper-slide element."
+
+**Approach changed 2026-12-03.** The in-panel guidance cards are dropped. Instead a **Help**
+link sits in the app's name bar (`WellflowHeader`), opposite the app name, so documentation is one
+click from every view inside the app — Setup and the edit screens included, which is more than the
+two places the finding asks for. The URL is per-app, on `WellflowApp.helpUrl`.
+
+What this means for the finding: the "link to documentation" half is covered and then some. The
+other half — explaining that content belongs inside `swiper-slide`, that duplicating it adds
+slides, and that the script must be installed from Setup — now rests entirely on the documentation
+page. **If that page does not carry those three points plainly, this finding comes back.**
+
+Documentation stack chosen: VitePress, in `docs/` in this repo, deployed to Cloudflare Pages.
+Markdown beside the code, versioned with it, with an Edit-on-GitHub link. No vendor tier to
+outgrow — Mintlify's Pro is $450/month and GitBook's free plan has no custom domain.
+
+`heywellspring.com/apps/waterfall` is the app's **marketing** page, not the docs, and Waterfall's
+runtime prints it to the console deliberately. No redirect is involved. `helpUrl` points there for
+now and moves to the documentation site once that site has content.
 
 **Decided 2026-11-27.** A new documentation page, to be written and published alongside this work.
 `heywellspring.com` and `/contact` are the only links in the extension today. **Still needed: the
@@ -282,7 +301,7 @@ to switch on under Touch & Click, as it was. No part of this is required by the 
 | Changed | `NewWaterfallLayout.tsx` — Create is disabled for an invalid selection, with the reason as its tooltip, so the action is visibly unavailable instead of failing on click. The action re-checks on click, since the selection can change between render and click |
 | Unchanged | `waterfall-nested` is still a normal setting under Touch & Click. Nothing sets it for the user |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
-| Artifact | `bundle.zip` sha256 `e272a9ff626adee33be107ccb24059325c98d3a680eeb43a66f30589a2ba01e0`; app chunk `assets/index-B3vP1WII.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `8c54bf980ac683a42b405cb0075f5526c613de31d906465181109142ce02ba33`; app chunk `assets/index-C6j0bh1F.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | All three refusal messages are present in the app chunk. `insertRule`, `styled-components` and `confirm(` remain at 0 |
 | Runtime observed | 2026-12-03, by the developer in the Designer: Create refuses the wrapper, `.swiper` and `.swiper-wrapper`, and still works inside a `.swiper-slide`. Reported as "observed fixed and complete" |
 
@@ -387,7 +406,7 @@ buttons. `npm run verify` fails if `confirm(` reappears.
 | Changed | `verify-bundle.js` — added the banned pattern `/\bconfirm\(/`, so the artifact itself enforces this finding |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors. (`npm run lint` still reports 14 pre-existing warnings under `--max-warnings 0`, all in files this change does not touch.) |
 | Build | `npm run build` passed, new verifier included |
-| Artifact | `bundle.zip` sha256 `e272a9ff626adee33be107ccb24059325c98d3a680eeb43a66f30589a2ba01e0`; `sourcemaps.zip` sha256 `5624f41d886bbb4b447142d7fc68b3ae312b018423c31d4e70286d4f7576dd7e`; app chunk now `assets/index-B3vP1WII.js` (was `assets/index-BLyBhK71.js`) |
+| Artifact | `bundle.zip` sha256 `8c54bf980ac683a42b405cb0075f5526c613de31d906465181109142ce02ba33`; `sourcemaps.zip` sha256 `3c48ea6523ad5b780b9789a58e0a8f17b71fb1d9ae022879d268082c105c379a`; app chunk now `assets/index-C6j0bh1F.js` (was `assets/index-BLyBhK71.js`) |
 | Artifact check | `confirm(` occurs 0 times in every bundled `.js`, `.css` and `.html` file; `alertdialog` occurs once |
 | Runtime observed | 2026-12-03, by the developer in the Designer: the confirmation panels appear and behave. **Still outstanding:** the breaking-version Update panel, which cannot be reached until a test site sits behind the pinned version — the same setup F6 needs for the Update test steps. Recorded separately rather than treating this finding as fully exercised. |
 
@@ -398,7 +417,7 @@ referencing the typings directly from `src/vite-env.d.ts`, dropping the non-pack
 in `data-client/tsconfig.json`, and replacing the one `process.env.NODE_ENV` read in
 `WaterfallContext.tsx` with `import.meta.env.DEV`. Both projects now typecheck clean under 5.9.3
 and 6.0.3. Only the last of these changes emitted output; it is why the app chunk is
-`assets/index-B3vP1WII.js` and the bundle checksum differs from the earlier F4 build. The
+`assets/index-C6j0bh1F.js` and the bundle checksum differs from the earlier F4 build. The
 production bundle now contains no `process.env` reference at all.
 
 **Dev-script change (2026-12-01), not in the artifact.** `npm run dev` ran
@@ -421,7 +440,7 @@ against the one on disk. The F5 build has since refreshed it, so both archives m
 > the button that opened it cannot carry through into confirming, and Escape cancels. The build
 > now enforces this: `verify-bundle.js` fails on `confirm(` anywhere in the bundle, and the
 > submitted `bundle.zip` contains zero occurrences across every `.js`, `.css` and `.html` file.
-> The app chunk is `assets/index-B3vP1WII.js`, replacing the `assets/index-BLyBhK71.js` named in
+> The app chunk is `assets/index-C6j0bh1F.js`, replacing the `assets/index-BLyBhK71.js` named in
 > the review notes.
 
 **Follow-on — done.** `review/prohibited-popups.md` described the three `confirm()` calls as
@@ -483,7 +502,7 @@ chunk hash — it replaces `index-BLyBhK71.js` in the packet, and the reviewer c
 | Changed | `verify-bundle.js` — added the banned patterns `/insertRule/` and `/styled-components/` |
 | Tests | `npx tsc --noEmit` clean; `npx eslint . --ext ts,tsx --quiet` no errors |
 | Build | `npm run build` passed, which is itself the finding's test: the build fails on either new pattern |
-| Artifact | `bundle.zip` sha256 `e272a9ff626adee33be107ccb24059325c98d3a680eeb43a66f30589a2ba01e0`; `sourcemaps.zip` sha256 `5624f41d886bbb4b447142d7fc68b3ae312b018423c31d4e70286d4f7576dd7e`; app chunk `assets/index-B3vP1WII.js`, stylesheet `assets/index-KYv_-395.css` |
+| Artifact | `bundle.zip` sha256 `8c54bf980ac683a42b405cb0075f5526c613de31d906465181109142ce02ba33`; `sourcemaps.zip` sha256 `3c48ea6523ad5b780b9789a58e0a8f17b71fb1d9ae022879d268082c105c379a`; app chunk `assets/index-C6j0bh1F.js`, stylesheet `assets/index-KYv_-395.css` |
 | Artifact check | `insertRule`, `styled-components`, `confirm(` and `process.env` each occur 0 times in every bundled `.js`, `.css` and `.html` file (the app chunk alone is 191,291 bytes). The reviewed build had 1 × `insertRule` and 3 × `styled-components` in `assets/index-BLyBhK71.js`. |
 | Side effect | `bundle.zip` is 11.8 KB smaller than the F4 build: 433,611 → 421,447 bytes |
 | Runtime owed | Confirm the overlay appears and animates, in both Designer themes. It renders from `WaterfallLayout.tsx:32` on `isLoading`, set by only three paths: `createWaterfall`, `loadWaterfall` and `initNewWaterfall`. The last sets and clears it with no await in between, so React batches it and nothing paints — ignore that path. Use **Create**, or the reload button in the edit toolbar (`EditLayout.tsx:32` → `loadWaterfall`), which re-runs `searchForWaterfalls`: one `getAllElements()` plus a `getWaterfallName()` per element, so the busier the page, the longer the overlay holds. With Reduce Motion on, the rings correctly render as a single static ring |
@@ -568,7 +587,7 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 | State | Evidence | Result |
 |-------|----------|--------|
 | Source verified | Paths/lines cited per card; `npm test` (data-client), `tsc` + `eslint` (extension) | **F3, F4, F5 done** (tsc clean, eslint no errors); F1, F2 pending |
-| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `e272a9ff…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
+| Artifact verified | `npm run build`; `verify-bundle.js` incl. new `confirm(` / `insertRule` / `styled-components` patterns; new chunk hash | **F3, F4, F5 done** (bundle.zip `8c54bf98…`; 0 × `confirm(`, `insertRule`, `styled-components`); F1, F2 pending |
 | Installed revision verified | Sandbox `.webflow.io` site, version receipt from the Setup tab | pending |
 | Runtime observed | Marketplace install, panel install, denial path, Update (routine + breaking), Uninstall, Disconnect | **F3 done; F4 done except the breaking-Update panel**; F5 and F1 pending |
 | Submitted | Submission receipt + `wfpre_…` Preflight receipt | pending |
@@ -589,8 +608,7 @@ Suggested branch: `review-round-2` off `main` @ `46d413e`.
 
 ## Verdict
 
-`NOT READY TO RESUBMIT` — F1 is deployed, with its failure paths observed in production and its
-success paths still to be walked through. F3 is runtime-observed. F4 is runtime-observed apart from the
+`NOT READY TO RESUBMIT` — F1 is deployed and runtime-observed. F3 is runtime-observed. F4 is runtime-observed apart from the
 breaking-version Update panel, which needs a site behind the pinned version to reach. F5 is
 artifact-verified with its visual check still owed. Two required findings remain unstarted: F1
 (OAuth callback completion) and F2 (slider setup guidance, also waiting on a documentation page

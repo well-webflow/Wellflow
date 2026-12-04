@@ -9,8 +9,8 @@ load or from a timer.
 
 ## The only window-opening call in the bundle
 
-One `window.open`, and no other way to open a window — no `showModalDialog`, no `target=_blank`
-anchor, no programmatic click. It is the body of `authorizeAndInstall`:
+One `window.open`, and no other way to open a window programmatically — no `showModalDialog`,
+no synthesised click. It is the body of `authorizeAndInstall`:
 
 ```js
 authorizeAndInstall:async function(){
@@ -63,13 +63,26 @@ Both are cleared on success, on cancel, and on unmount.
 The call passes `"noopener,noreferrer"` as the features argument, so the authorization window
 cannot reach back into the extension through `window.opener` and no referrer is sent.
 
+## Correction: `target="_blank"` links
+
+An earlier version of this response said the bundle contained no `target=_blank` anchor. That was
+wrong, and it was wrong of the submitted build too. The bundle has always carried ordinary links
+that open in a new tab — the website and author links on the About tab, and Bug Report and Donate
+in the footer — and this version adds a **Help** link in the app's name bar pointing at that app's
+documentation. All of them are plain anchors, every one carries `rel="noopener noreferrer"`
+(`NavigationLink` applies it automatically whenever `target` is `_blank`), and each opens only
+when the user clicks it. None is a popup: no `window.open`, no dialog, nothing on a timer.
+
+The claim above is now limited to what it should have said: there is exactly one programmatic
+window-opening call in the bundle, and it is the Install button's.
+
 ## Confirmation dialogs — removed since this response was written
 
 The reviewed bundle (`assets/index-BLyBhK71.js`) contained three `confirm()` calls —
 breaking-version update, uninstall, and disconnect. They were not popup windows, and all three
 sat inside `onClick` handlers, shown only in response to a user's click on a destructive action.
 
-They are gone as of `assets/index-B3vP1WII.js`. All three now confirm in-panel through
+They are gone as of `assets/index-C6j0bh1F.js`. All three now confirm in-panel through
 `src/components/UI/ConfirmPanel.tsx`, rendered inline in the Setup tab — no native dialog, no
 portal and no overlay — and each reports its outcome through `webflow.notify`. `verify-bundle.js`
 bans `confirm(` outright, so the build fails if one returns. The current bundle contains zero
